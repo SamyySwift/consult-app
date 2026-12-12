@@ -3,16 +3,17 @@
 /*
  * Design tokens from the client app's dark theme
  * (consult_client/lib/core/theme/app_colors.dart and core/widgets/).
- * True black, charcoal surfaces with hairline borders, vivid green kept for
- * status and calls to action, and white at different opacities for text.
+ * True black, charcoal surfaces with hairline borders, vivid orange from the
+ * logo for calls to action, green kept for success, and white at different
+ * opacities for text.
  */
 @theme {
   --color-canvas: #000000;
   --color-surface: #151515;
   --color-surface-variant: #1E1E1E;
   --color-line: #2A2A2A;
-  --color-accent: #00C853;
-  --color-accent-light: #69F0AE;
+  --color-accent: #FF5A1F;
+  --color-accent-light: #FF8A5C;
   --color-muted: #9E9E9E;
   --color-subtle: #8A8A8A;
 
@@ -32,8 +33,8 @@
   --radius-dialog: 28px;
   --radius-sheet: 32px;
 
-  --shadow-glow: 0 4px 14px rgb(0 200 83 / 0.35);
-  --shadow-glow-lg: 0 6px 23px rgb(0 200 83 / 0.45);
+  --shadow-glow: 0 4px 14px rgb(255 90 31 / 0.35);
+  --shadow-glow-lg: 0 6px 23px rgb(255 90 31 / 0.45);
   --shadow-glow-error: 0 4px 18px rgb(255 82 82 / 0.35);
   --shadow-float: 0 24px 60px rgb(0 0 0 / 0.6);
 
@@ -47,6 +48,8 @@
   --animate-enter: enter 400ms cubic-bezier(0.33, 1, 0.68, 1) backwards;
   --animate-fade: fade 200ms ease-out backwards;
   --animate-pulse-dot: pulse-dot 1.6s ease-in-out infinite;
+  /* The live-location lamp on a driver's map marker */
+  --animate-glow-pulse: glow-pulse 1.9s ease-in-out infinite;
 
   @keyframes enter {
     from { opacity: 0; transform: translateY(8px); }
@@ -57,6 +60,10 @@
   @keyframes pulse-dot {
     0%, 100% { opacity: 1; transform: scale(1); }
     50% { opacity: 0.45; transform: scale(0.7); }
+  }
+  @keyframes glow-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgb(255 90 31 / 0.6), 0 0 12px 2px rgb(255 90 31 / 0.55); }
+    50% { box-shadow: 0 0 0 10px rgb(255 90 31 / 0), 0 0 24px 7px rgb(255 90 31 / 0.9); }
   }
 }
 
@@ -73,7 +80,7 @@
   }
 
   ::selection {
-    background: rgb(0 200 83 / 0.35);
+    background: rgb(255 90 31 / 0.35);
   }
 
   :focus-visible {
@@ -107,20 +114,20 @@
   }
 }
 
-/* Pure black with a dark green glow across the top (client AuroraBackground) */
+/* Pure black with a dark warm glow across the top (client AuroraBackground) */
 @utility aurora {
   background:
-    radial-gradient(ellipse 55% 32% at 50% 0%, rgb(0 200 83 / 0.14), transparent 70%),
-    linear-gradient(180deg, #12301F 0%, #07140D 22%, #000000 45%);
+    radial-gradient(ellipse 55% 32% at 50% 0%, rgb(255 90 31 / 0.14), transparent 70%),
+    linear-gradient(180deg, #301A12 0%, #140B07 22%, #000000 45%);
 }
 
 @utility gradient-accent {
-  background-image: linear-gradient(135deg, #00C853, #69F0AE);
+  background-image: linear-gradient(135deg, #FF5A1F, #FF8A5C);
 }
 
-/* Hero numbers: white fading to mint */
+/* Hero numbers: white fading to the accent */
 @utility gradient-hero-text {
-  background-image: linear-gradient(180deg, #FFFFFF, #69F0AE);
+  background-image: linear-gradient(180deg, #FFFFFF, #FF8A5C);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;

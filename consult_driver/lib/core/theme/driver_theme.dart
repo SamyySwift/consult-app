@@ -110,6 +110,14 @@ class DriverTheme {
           return colors.textLight;
         }),
       ),
+      // The palette's primary is pure black, so Material's default caret would
+      // be invisible on the dark fields: set the caret and selection here so
+      // every field, including the OTP boxes, picks them up.
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: Colors.white,
+        selectionColor: colors.accent.withValues(alpha: 0.35),
+        selectionHandleColor: colors.accent,
+      ),
       cardTheme: CardThemeData(
         color: colors.surface,
         elevation: 0,
@@ -271,6 +279,14 @@ class DriverTheme {
           if (states.contains(WidgetState.focused)) return colors.textPrimary;
           return colors.textLight;
         }),
+      ),
+      // The palette's primary is pure black, so Material's default caret would
+      // be invisible on the dark fields: set the caret and selection here so
+      // every field, including the OTP boxes, picks them up.
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: Colors.white,
+        selectionColor: colors.accent.withValues(alpha: 0.35),
+        selectionHandleColor: colors.accent,
       ),
       cardTheme: CardThemeData(
         color: colors.surface,

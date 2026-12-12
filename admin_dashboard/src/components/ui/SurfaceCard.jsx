@@ -35,7 +35,7 @@ export function SurfaceCard({ radius = 'rounded-card', onClick, className = '', 
 
 /**
  * Rounded square holding an icon, for the leading slot of a card or row.
- * `accent` tints it green; keep that for tiles that carry status.
+ * `accent` tints it orange; keep that for tiles that carry status.
  */
 export function IconTile({ icon: Icon, size = 44, iconSize = 20, radius = 14, accent = false, className = '' }) {
   return (

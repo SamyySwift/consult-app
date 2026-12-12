@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/services/driver_notification_service.dart';
 
 class DriverModel {
   final String id;
@@ -87,7 +88,7 @@ class DriverModel {
     );
   }
 
-  factory DriverModel.fromSupabase(
+  factory DriverModel.fromApi(
     Map<String, dynamic> profileMap, [
     Map<String, dynamic>? driverMap,
   ]) {
@@ -187,12 +188,23 @@ class AuthProvider extends ChangeNotifier {
   String? _pendingEmail;
   bool _needsOtp = false;
 
+  /// Completes once the saved session has been read back from disk. The
+  /// splash screen awaits this instead of guessing: restoring the session is
+  /// async, so anything that checks [isAuthenticated] before it finishes sees
+  /// a signed-out driver and sends them to the login screen every launch.
+  final Completer<void> _ready = Completer<void>();
+
   DriverModel? get driver => _driver;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
   bool get isAuthenticated => _isAuthenticated;
   String? get pendingEmail => _pendingEmail;
   bool get needsOtp => _needsOtp;
+
+  /// Resolves when the stored session has been restored (or found absent).
+  Future<void> get ready => _ready.future;
+
+  bool get isInitialized => _ready.isCompleted;
 
   AuthProvider() {
     _initSession();
@@ -233,11 +245,13 @@ class AuthProvider extends ChangeNotifier {
           totalJobs: 52,
         );
         _isAuthenticated = true;
+        DriverNotificationService.instance.connect();
       }
     } catch (e) {
       debugPrint('Driver session init error: $e');
     } finally {
       _isLoading = false;
+      if (!_ready.isCompleted) _ready.complete();
       notifyListeners();
     }
   }
@@ -312,6 +326,7 @@ class AuthProvider extends ChangeNotifier {
         _pendingEmail = null;
         _needsOtp = false;
         _isAuthenticated = true;
+        DriverNotificationService.instance.connect();
         _isLoading = false;
         notifyListeners();
         return true;
@@ -376,6 +391,7 @@ class AuthProvider extends ChangeNotifier {
         }
 
         _isAuthenticated = true;
+        DriverNotificationService.instance.connect();
         _isLoading = false;
         notifyListeners();
         return true;
@@ -424,6 +440,7 @@ class AuthProvider extends ChangeNotifier {
         _pendingEmail = null;
         _needsOtp = false;
         _isAuthenticated = true;
+        DriverNotificationService.instance.connect();
         _isLoading = false;
         notifyListeners();
         return true;
@@ -542,6 +559,7 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    DriverNotificationService.instance.disconnect();
     await ApiClient.instance.setToken(null);
     final prefs = await SharedPreferences.getInstance();
     await prefs.clear();

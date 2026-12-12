@@ -1,4 +1,6 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:go_router/go_router.dart';
@@ -11,6 +13,7 @@ import '../../../core/utils/motion.dart';
 import '../../../core/widgets/glass.dart';
 import '../../../core/widgets/surface.dart';
 import '../../../core/widgets/status_badge.dart';
+import '../../../core/widgets/donut_stats.dart';
 
 bool _isPaid(BookingStatusEnum status) =>
     status != BookingStatusEnum.pending &&
@@ -22,8 +25,15 @@ double totalPaid(Iterable<BookingModel> bookings) => bookings
     .where((b) => _isPaid(b.status))
     .fold<double>(0, (sum, b) => sum + b.totalAmount);
 
-class PaymentHistoryScreen extends StatelessWidget {
+class PaymentHistoryScreen extends StatefulWidget {
   const PaymentHistoryScreen({super.key});
+
+  @override
+  State<PaymentHistoryScreen> createState() => _PaymentHistoryScreenState();
+}
+
+class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
+  int _visible = kListPageSize;
 
   @override
   Widget build(BuildContext context) {
@@ -35,7 +45,11 @@ class PaymentHistoryScreen extends StatelessWidget {
         final pending = payments
             .where((b) => b.status == BookingStatusEnum.pending)
             .length;
+        final cancelled = payments
+            .where((b) => b.status == BookingStatusEnum.cancelled)
+            .length;
         final spent = totalPaid(payments);
+        final shown = math.min(_visible, payments.length);
 
         final Widget? placeholder;
         if (payments.isEmpty && prov.isLoading) {
@@ -45,22 +59,22 @@ class PaymentHistoryScreen extends StatelessWidget {
           );
         } else if (payments.isEmpty && prov.errorMessage != null) {
           placeholder = GlassEmptyState(
-            icon: Icons.cloud_off_rounded,
+            icon: CupertinoIcons.exclamationmark_triangle_fill,
             title: 'Couldn\'t Load Payments',
             subtitle: 'Check your connection and try again.',
             action: GlassPillButton(
-              icon: Icons.refresh_rounded,
+              icon: CupertinoIcons.arrow_clockwise,
               label: 'Try Again',
               onTap: prov.fetchBookings,
             ),
           );
         } else if (payments.isEmpty) {
           placeholder = GlassEmptyState(
-            icon: Icons.credit_card_off_rounded,
+            icon: CupertinoIcons.creditcard_fill,
             title: 'No Payments Yet',
             subtitle: 'Payments for your bookings will appear here.',
             action: GlassPillButton(
-              icon: Icons.add_rounded,
+              icon: CupertinoIcons.plus,
               label: 'New Booking',
               onTap: () => context.push(AppConstants.routeBookingNew),
             ),
@@ -84,29 +98,34 @@ class PaymentHistoryScreen extends StatelessWidget {
                   // ── Total spent ─────────────────────────────────────────
                   SliverToBoxAdapter(
                     child: Padding(
-                      padding: EdgeInsets.fromLTRB(24, 36, 24, 0),
-                      child: BracketedStats(
-                        label: 'Total Spent',
-                        value: formatNaira(spent),
-                        pills: [
-                          StatPillData(
-                            icon: Icons.receipt_long_rounded,
-                            value: '$total',
-                            label: 'Transactions',
-                          ),
-                          StatPillData(
-                            icon: Icons.check_circle_rounded,
-                            value: '$paid',
-                            label: 'Paid',
-                            progress: total == 0 ? 0 : paid / total,
-                          ),
-                          StatPillData(
-                            icon: Icons.hourglass_bottom_rounded,
-                            value: '$pending',
-                            label: 'Pending',
-                            progress: total == 0 ? 0 : pending / total,
-                          ),
-                        ],
+                      padding: EdgeInsets.fromLTRB(24, 28, 24, 0),
+                      child: Center(
+                        child: DonutStatsHero(
+                          centerLabel: 'Total Spent',
+                          centerValue: formatNaira(spent),
+                          centerCaption:
+                              '$total ${total == 1 ? 'transaction' : 'transactions'}',
+                          segments: [
+                            DonutSegment(
+                              label: 'Paid',
+                              value: paid.toDouble(),
+                              color: context.colors.accent,
+                              icon: CupertinoIcons.checkmark_circle_fill,
+                            ),
+                            DonutSegment(
+                              label: 'Pending',
+                              value: pending.toDouble(),
+                              color: context.colors.warning,
+                              icon: CupertinoIcons.hourglass_bottomhalf_fill,
+                            ),
+                            DonutSegment(
+                              label: 'Cancelled',
+                              value: cancelled.toDouble(),
+                              color: context.colors.error,
+                              icon: CupertinoIcons.xmark_circle_fill,
+                            ),
+                          ],
+                        ),
                       ),
                     ).entrance(
                       context,
@@ -144,12 +163,25 @@ class PaymentHistoryScreen extends StatelessWidget {
                           padding: EdgeInsets.fromLTRB(24, 0, 24, 12),
                           child: _PaymentCard(booking: booking).entrance(
                             context,
-                            delay: Duration(milliseconds: i * 60),
+                            delay: Duration(milliseconds: (i % kListPageSize) * 60),
                             duration: const Duration(milliseconds: 300),
                             slide: 0.05,
                           ),
                         );
-                      }, childCount: payments.length),
+                      }, childCount: shown),
+                    ),
+
+                  if (placeholder == null && shown < payments.length)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(24, 4, 24, 0),
+                        child: LoadMoreButton(
+                          remaining: payments.length - shown,
+                          onTap: () => setState(
+                            () => _visible += kListPageSize,
+                          ),
+                        ),
+                      ),
                     ),
 
                   // Clear the floating nav bar.
@@ -186,7 +218,7 @@ class _PaymentCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              IconTile(icon: Icons.local_shipping_rounded, radius: 15),
+              IconTile(icon: CupertinoIcons.cube_box_fill, radius: 15),
               SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -254,12 +286,12 @@ class _PaymentCard extends StatelessWidget {
               children: [
                 FlatChip(
                   label: booking.serviceName,
-                  icon: Icons.local_shipping_rounded,
+                  icon: CupertinoIcons.cube_box_fill,
                 ),
                 if (booking.hasInsurance)
-                  FlatChip(label: 'Insured', icon: Icons.shield_rounded),
+                  FlatChip(label: 'Insured', icon: CupertinoIcons.shield_fill),
                 if (booking.transportMode == TransportMode.enclosed)
-                  FlatChip(label: 'Enclosed', icon: Icons.garage_rounded),
+                  FlatChip(label: 'Enclosed', icon: CupertinoIcons.archivebox_fill),
               ],
             ),
           ),

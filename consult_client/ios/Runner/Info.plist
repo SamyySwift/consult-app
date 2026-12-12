@@ -14,6 +14,10 @@
 	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 	<key>CFBundleName</key>
 	<string>FullSpeed</string>
 	<key>CFBundlePackageType</key>
@@ -22,6 +26,17 @@
 	<string>$(FLUTTER_BUILD_NAME)</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.156297334081-jknkoc20qrgbhj9vgvalf4rp3crmclvo</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>GMSApiKey</key>
@@ -34,6 +49,10 @@
 	<string>Take photos of your vehicle and documents to attach to a booking.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Your location is used to fill in pickup and delivery addresses when you choose "Use my current location".</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Your location is used to set pickup and delivery addresses and track your vehicle delivery progress in real time.</string>
+	<key>NSLocationAlwaysUsageDescription</key>
+	<string>Your location is used to track vehicle delivery progress and show nearby service areas.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Attach existing photos of your vehicle and documents to a booking.</string>
 	<key>UIApplicationSceneManifest</key>

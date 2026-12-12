@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter_animate/flutter_animate.dart';
 import '../../../core/utils/motion.dart';
 import '../../../core/constants/app_constants.dart';
@@ -102,7 +103,7 @@ class AuthSheetLayout extends StatelessWidget {
               top: topInset + 16,
               left: 20,
               child: GlassIconButton(
-                icon: Icons.chevron_left_rounded,
+                icon: CupertinoIcons.chevron_left,
                 semanticLabel: 'Back',
                 onTap: onBack,
               ),

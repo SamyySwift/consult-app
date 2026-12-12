@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart' show LatLng;
 import '../../../core/services/geocoding_service.dart';
@@ -156,7 +157,7 @@ class _AddressSearchFieldState extends State<AddressSearchField> {
           maxLines: 2,
           onChanged: _onChanged,
           suffixIcon: widget.selected != null
-              ? Icon(Icons.check_circle_rounded, color: context.colors.success, size: 20)
+              ? Icon(CupertinoIcons.checkmark_circle_fill, color: context.colors.success, size: 20)
               : null,
           validator: (v) {
             if (v == null || v.trim().isEmpty) return '${widget.fieldName} is required';
@@ -202,7 +203,7 @@ class _AddressSearchFieldState extends State<AddressSearchField> {
                                             dimension: 18,
                                             child: CircularProgressIndicator(strokeWidth: 2),
                                           )
-                                        : Icon(Icons.place_outlined, size: 18, color: context.colors.accent),
+                                        : Icon(CupertinoIcons.placemark_fill, size: 18, color: context.colors.accent),
                                     const SizedBox(width: 10),
                                     Expanded(
                                       child: Column(
@@ -235,7 +236,7 @@ class _AddressSearchFieldState extends State<AddressSearchField> {
               padding: const EdgeInsets.symmetric(horizontal: 4),
               visualDensity: VisualDensity.compact,
             ),
-            icon: Icon(Icons.map_outlined, size: 16, color: context.colors.accent),
+            icon: Icon(CupertinoIcons.map_fill, size: 16, color: context.colors.accent),
             label: Text('Pick on map', style: TextStyle(fontSize: 12, color: context.colors.accent)),
           ),
         ),

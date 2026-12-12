@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { GlassIconButton } from './Button';
+import { isLightboxOpen } from './Lightbox';
 
 /**
  * Centred dialog on a blurred scrim. Rendered into <body> so no transformed
@@ -9,14 +10,15 @@ import { GlassIconButton } from './Button';
  */
 export function Dialog({ title, eyebrow, onClose, footer, as: Tag = 'div', width = 'max-w-[560px]', children, ...props }) {
   useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose();
+    // A photo viewer opened from inside the dialog takes Escape first
+    const onKey = (e) => e.key === 'Escape' && !isLightboxOpen() && onClose();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[300] flex items-center justify-center p-6 bg-black/60 backdrop-blur-sm animate-fade"
+      className="fixed inset-0 z-[300] flex items-center justify-center p-3 md:p-6 bg-black/60 backdrop-blur-sm animate-fade"
       onClick={onClose}
     >
       <Tag
@@ -25,7 +27,7 @@ export function Dialog({ title, eyebrow, onClose, footer, as: Tag = 'div', width
         aria-modal="true"
         aria-label={title}
         onClick={(e) => e.stopPropagation()}
-        className={`w-full ${width} max-h-full overflow-y-auto scrollbar-thin flex flex-col gap-5 p-6 rounded-dialog border border-white/12 bg-[rgb(21_21_21/0.94)] shadow-float animate-enter`}
+        className={`w-full ${width} max-h-full overflow-y-auto scrollbar-thin flex flex-col gap-5 p-5 md:p-6 rounded-dialog border border-white/12 bg-[rgb(21_21_21/0.94)] shadow-float animate-enter`}
       >
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
@@ -37,7 +39,10 @@ export function Dialog({ title, eyebrow, onClose, footer, as: Tag = 'div', width
           <GlassIconButton icon={X} label="Close" size={36} onClick={onClose} />
         </div>
         {children}
-        {footer && <div className="flex flex-wrap justify-end gap-3 pt-1">{footer}</div>}
+        {footer && (
+          // On phones the buttons share the row equally
+          <div className="flex flex-wrap items-center justify-end gap-3 pt-1 max-md:[&>button]:flex-1">{footer}</div>
+        )}
       </Tag>
     </div>,
     document.body,

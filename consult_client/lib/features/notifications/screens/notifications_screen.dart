@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter_animate/flutter_animate.dart';
 import '../../../core/utils/motion.dart';
 import 'package:go_router/go_router.dart';
@@ -79,7 +80,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                             child: Row(
                               children: [
                                 Icon(
-                                  Icons.done_all_rounded,
+                                  CupertinoIcons.checkmark_circle_fill,
                                   size: 18,
                                   color: Colors.white,
                                 ),
@@ -99,7 +100,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                             child: Row(
                               children: [
                                 Icon(
-                                  Icons.delete_sweep_rounded,
+                                  CupertinoIcons.trash_fill,
                                   size: 18,
                                   color: Colors.redAccent,
                                 ),
@@ -116,7 +117,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           ),
                         ],
                         child: const GlassIconButton(
-                          icon: Icons.more_horiz_rounded,
+                          icon: CupertinoIcons.ellipsis,
                         ),
                       ),
                     ],
@@ -258,7 +259,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(24),
         child: GlassEmptyState(
-          icon: Icons.notifications_none_rounded,
+          icon: CupertinoIcons.bell_fill,
           title: 'No Notifications',
           subtitle: _selectedFilter == NotificationFilter.unread
               ? "You're all caught up! There are no unread notifications."

@@ -8,7 +8,7 @@
 PRODUCT_NAME = fullspeed_driver
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = com.fullspeedlogistics.driver
+PRODUCT_BUNDLE_IDENTIFIER = com.fullspeedlogisticsng.driver
 
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2026 com.fullspeedlogistics. All rights reserved.

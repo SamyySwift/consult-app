@@ -1,6 +1,6 @@
 import { initials } from '../../lib/format';
 
-/** Initials in a neutral circle. Green is kept for status, so avatars stay grey. */
+/** Initials in a neutral circle. Colour is kept for status, so avatars stay grey. */
 export function Avatar({ name, size = 36, glass = false, className = '', ...props }) {
   return (
     <span

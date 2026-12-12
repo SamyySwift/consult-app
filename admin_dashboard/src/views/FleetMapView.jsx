@@ -8,11 +8,11 @@ import {
   useAdvancedMarkerRef,
   useMap,
 } from '@vis.gl/react-google-maps';
-import { ChevronRight, Map as MapIcon, MapPin, Maximize2, Phone, Truck } from 'lucide-react';
+import { ChevronRight, LocateFixed, Map as MapIcon, MapPin, Maximize2, Phone, Truck } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import { vehicleName } from '../lib/format';
 import { MAP_LOOK, STALE_LOOK } from '../lib/status';
-import { Avatar, EmptyState, Eyebrow, SurfaceCard } from '../components/ui';
+import { Avatar, EmptyState, Eyebrow, SurfaceCard, useMediaQuery } from '../components/ui';
 
 const API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
 // Advanced markers need a map ID; Google's demo ID works until one is created
@@ -22,7 +22,18 @@ const ABUJA = { lat: 9.0765, lng: 7.3986 };
 const STALE_AFTER_MS = 2 * 60 * 1000;
 
 // Statuses where the driver has the job and reports their position, most urgent first
-const URGENCY = ['inTransit', 'pickedUp', 'confirmed'];
+const URGENCY = ['outForDelivery', 'inTransit', 'pickedUp', 'confirmed'];
+
+/**
+ * Width of a driver's truck marker in pixels: twice the 44px marker it
+ * replaces. Every badge on the marker scales from this one number.
+ */
+const MARKER_SIZE = 88;
+/** The vehicle count and the location lamp that ride on the marker's rim. */
+const BADGE_SIZE = Math.round(MARKER_SIZE * 0.3);
+// Inset that lands a badge on the circle's edge at 45°, rather than out in the
+// corner of its bounding box — the gap the corner leaves grows with the marker
+const RIM_INSET = Math.round((MARKER_SIZE / 2) * (1 - Math.SQRT1_2) - BADGE_SIZE / 2);
 
 const timeOf = (at) => {
   const t = at ? new Date(at).getTime() : NaN;
@@ -120,7 +131,7 @@ export function FleetMapView() {
 
   if (!API_KEY || authFailed) {
     return (
-      <div className="absolute inset-0 grid place-items-center p-8">
+      <div className="absolute inset-0 grid place-items-center p-4 md:p-8">
         <EmptyState
           icon={MapIcon}
           title="Map unavailable"
@@ -149,6 +160,8 @@ function FleetMap() {
   // The open driver marker and which of their vehicles has its stops shown
   const [selection, setSelection] = useState(null);
   const fitted = useRef(false);
+  const mapBox = useRef(null);
+  const isPhone = useMediaQuery('(max-width: 767px)');
 
   const groups = useMemo(
     () => groupByDriver(jobs.filter((j) => URGENCY.includes(j.status))),
@@ -183,13 +196,17 @@ function FleetMap() {
   const focusJob = (group, job) => {
     setSelection({ key: group.key, jobId: job.id });
     if (!group.location) return;
+    // On phones the list sits under the map: bring the map back into view
+    if (isPhone) {
+      mapBox.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
     const stops = [job.status === 'confirmed' ? job.pickup : null, job.dropoff].filter(hasPoint);
     fitTo(map, [group.location, ...stops]);
   };
 
   return (
-    <div className="absolute inset-0 flex gap-4 px-8 pb-8">
-      <aside className="w-[340px] shrink-0 flex flex-col min-h-0">
+    <div className="flex flex-col-reverse gap-5 px-4 pb-6 md:absolute md:inset-0 md:flex-row md:gap-4 md:px-8 md:pb-8">
+      <aside className="md:w-[340px] shrink-0 flex flex-col md:min-h-0">
         <div className="pb-4 px-1 shrink-0">
           <h2 className="text-[18px] font-bold text-white">Vehicles on the move</h2>
           <p className="text-[13px] text-white/55 mt-1">
@@ -199,7 +216,7 @@ function FleetMap() {
           </p>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin flex flex-col gap-2.5 pr-1">
+        <div className="flex flex-col gap-2.5 md:flex-1 md:min-h-0 md:overflow-y-auto scrollbar-thin md:pr-1">
           {groups.length === 0 && (
             <SurfaceCard radius="rounded-[22px]" className="p-5 text-[13px] text-white/55">
               No vehicles are being moved right now.
@@ -236,7 +253,10 @@ function FleetMap() {
         </div>
       </aside>
 
-      <div className="flex-1 relative min-w-0 rounded-card overflow-hidden border border-line">
+      <div
+        ref={mapBox}
+        className="relative h-[58dvh] min-h-[320px] shrink-0 scroll-mt-4 md:h-auto md:min-h-0 md:shrink md:flex-1 min-w-0 rounded-card overflow-hidden border border-line"
+      >
         <GoogleMap
           mapId={MAP_ID}
           colorScheme={ColorScheme.DARK}
@@ -245,7 +265,7 @@ function FleetMap() {
           gestureHandling="greedy"
           clickableIcons={false}
           disableDefaultUI
-          zoomControl
+          zoomControl={!isPhone}
           onClick={() => setSelection(null)}
           style={{ width: '100%', height: '100%' }}
         >
@@ -271,7 +291,7 @@ function FleetMap() {
         </GoogleMap>
 
         {/* Glass floats over the map, where there is imagery to blur */}
-        <div className="glass absolute left-4 bottom-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 max-w-[calc(100%-2rem)] px-4 py-2.5 rounded-[22px]">
+        <div className="glass absolute left-3 bottom-3 md:left-4 md:bottom-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 max-w-[calc(100%-1.5rem)] md:max-w-[calc(100%-2rem)] px-3.5 md:px-4 py-2.5 rounded-[22px]">
           {URGENCY.map((s) => (
             <Legend key={s} color={MAP_LOOK[s].dot} label={MAP_LOOK[s].label} />
           ))}
@@ -282,7 +302,7 @@ function FleetMap() {
           <button
             type="button"
             onClick={fitAll}
-            className="glass absolute top-4 right-4 flex items-center gap-2 h-10 px-4 rounded-full text-[13px] font-semibold text-white cursor-pointer transition-colors hover:bg-white/8"
+            className="glass absolute top-3 right-3 md:top-4 md:right-4 flex items-center gap-2 h-10 px-4 rounded-full text-[13px] font-semibold text-white cursor-pointer transition-colors hover:bg-white/8"
           >
             <Maximize2 size={15} strokeWidth={2.2} /> Fit all
           </button>
@@ -305,7 +325,7 @@ function Freshness({ fresh }) {
   return (
     <span className={`flex items-center gap-1.5 text-[12px] font-medium ${fresh.live ? 'text-accent-light' : 'text-warning'}`}>
       <span
-        className={`size-1.5 rounded-full ${fresh.live ? 'bg-accent animate-pulse-dot shadow-[0_0_6px_rgb(0_200_83/0.7)]' : 'bg-warning'}`}
+        className={`size-1.5 rounded-full ${fresh.live ? 'bg-accent animate-pulse-dot shadow-[0_0_6px_rgb(255_90_31/0.7)]' : 'bg-warning'}`}
       />
       {fresh.label}
     </span>
@@ -352,7 +372,7 @@ function DriverMarker({ group, now, selected, selectedJobId, onSelect, onSelectJ
   const fresh = freshness(group.location.at, now);
   const look = fresh.live ? MAP_LOOK[group.status] : STALE_LOOK;
   const count = group.jobs.length;
-  const glow = fresh.live && group.status === 'inTransit' ? ', 0 0 20px rgb(0 200 83 / 0.45)' : '';
+  const glow = fresh.live && group.status === 'inTransit' ? ', 0 0 20px rgb(255 90 31 / 0.45)' : '';
 
   return (
     <>
@@ -366,21 +386,51 @@ function DriverMarker({ group, now, selected, selectedJobId, onSelect, onSelectJ
         onClick={onSelect}
       >
         <div
-          className="relative size-11 rounded-full grid place-items-center border-2 border-black"
+          className="relative rounded-full grid place-items-center border-[3px] border-black"
           style={{
+            width: MARKER_SIZE,
+            height: MARKER_SIZE,
             background: look.fill,
             color: look.ink,
             boxShadow: selected
-              ? `0 0 0 5px ${look.dot}55, 0 4px 14px rgb(0 0 0 / 0.5)${glow}`
-              : `0 4px 14px rgb(0 0 0 / 0.5)${glow}`,
+              ? `0 0 0 6px ${look.dot}55, 0 6px 18px rgb(0 0 0 / 0.55)${glow}`
+              : `0 6px 18px rgb(0 0 0 / 0.55)${glow}`,
           }}
         >
-          <Truck size={20} strokeWidth={2.2} />
+          <Truck size={Math.round(MARKER_SIZE * 0.44)} strokeWidth={2.1} />
           {count > 1 && (
-            <span className="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-error text-white text-[11px] font-bold grid place-items-center border-2 border-black">
+            <span
+              className="absolute rounded-full bg-error text-white font-bold grid place-items-center border-[3px] border-black"
+              style={{
+                top: RIM_INSET,
+                right: RIM_INSET,
+                minWidth: BADGE_SIZE,
+                height: BADGE_SIZE,
+                padding: '0 5px',
+                fontSize: Math.round(BADGE_SIZE * 0.46),
+              }}
+            >
               {count}
             </span>
           )}
+
+          {/* Location lamp: glows while the position is fresh, goes dark when it isn't */}
+          <span
+            title={fresh.label}
+            className={`absolute grid place-items-center rounded-full border-[3px] border-black ${
+              fresh.live ? 'animate-glow-pulse' : ''
+            }`}
+            style={{
+              bottom: RIM_INSET,
+              right: RIM_INSET,
+              width: BADGE_SIZE,
+              height: BADGE_SIZE,
+              background: fresh.live ? '#FF5A1F' : STALE_LOOK.dot,
+              color: fresh.live ? '#000000' : '#141414',
+            }}
+          >
+            <LocateFixed size={Math.round(BADGE_SIZE * 0.58)} strokeWidth={2.6} />
+          </span>
         </div>
       </AdvancedMarker>
 
@@ -429,11 +479,11 @@ function DriverMarker({ group, now, selected, selectedJobId, onSelect, onSelectJ
   );
 }
 
-/** Pickup: a glowing green dot, as on the client's tracking map. */
+/** Pickup: a glowing accent dot, as on the client's tracking map. */
 function PickupMarker({ position, title }) {
   return (
     <AdvancedMarker position={{ lat: position.lat, lng: position.lng }} title={title} anchorLeft="-50%" anchorTop="-50%" zIndex={50}>
-      <div className="size-4 rounded-full bg-accent border-[3px] border-black shadow-[0_0_0_4px_rgb(0_200_83/0.3),0_4px_12px_rgb(0_0_0/0.5)]" />
+      <div className="size-6 rounded-full bg-accent border-[3px] border-black shadow-[0_0_0_5px_rgb(255_90_31/0.3),0_4px_12px_rgb(0_0_0/0.5)]" />
     </AdvancedMarker>
   );
 }
@@ -441,8 +491,8 @@ function PickupMarker({ position, title }) {
 function DropoffMarker({ position, title }) {
   return (
     <AdvancedMarker position={{ lat: position.lat, lng: position.lng }} title={title} anchorLeft="-50%" anchorTop="-50%" zIndex={50}>
-      <div className="size-8 rounded-full grid place-items-center bg-[#1A1C1B] border-2 border-white text-white shadow-[0_4px_12px_rgb(0_0_0/0.5)]">
-        <MapPin size={15} strokeWidth={2.4} />
+      <div className="size-11 rounded-full grid place-items-center bg-[#1A1C1B] border-2 border-white text-white shadow-[0_4px_12px_rgb(0_0_0/0.5)]">
+        <MapPin size={21} strokeWidth={2.4} />
       </div>
     </AdvancedMarker>
   );

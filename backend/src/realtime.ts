@@ -62,6 +62,21 @@ export function broadcastDriverLocation(
   }
 }
 
+/**
+ * Pushes an in-app notification to every authenticated socket belonging to one
+ * user. Unlike tracking there's no subscribe step: a user always receives their
+ * own notifications, and never anyone else's.
+ */
+export function broadcastNotification(userId: string, notification: Record<string, unknown>) {
+  const payload = JSON.stringify({ type: 'notification', notification });
+
+  for (const client of clients) {
+    if (client.userId === userId && client.socket.readyState === WebSocket.OPEN) {
+      client.socket.send(payload);
+    }
+  }
+}
+
 async function userCanTrackBooking(userId: string, bookingId: string): Promise<boolean> {
   try {
     const result = await pool.query(

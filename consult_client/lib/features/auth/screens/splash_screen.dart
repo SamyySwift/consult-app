@@ -33,7 +33,9 @@ class _SplashScreenState extends State<SplashScreen>
       if (!mounted) return;
     }
 
-    if (auth.isLoggedIn) {
+    // A guest who already chose to look around goes straight in, rather than
+    // meeting the sign-up wall again on every launch.
+    if (auth.isLoggedIn || auth.isGuest) {
       context.go(AppConstants.routeHome);
     } else {
       context.go(AppConstants.routeOnboarding);

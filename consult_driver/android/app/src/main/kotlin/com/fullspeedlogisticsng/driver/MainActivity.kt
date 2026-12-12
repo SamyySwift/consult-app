@@ -1,4 +1,4 @@
-package com.fullspeedlogistics.driver
+package com.fullspeedlogisticsng.driver
 
 import io.flutter.embedding.android.FlutterActivity
 

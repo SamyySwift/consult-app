@@ -1,4 +1,6 @@
 import 'package:intl/intl.dart';
+import '../../../core/constants/app_constants.dart';
+import '../../../core/utils/formatters.dart';
 import '../../booking/models/booking_model.dart';
 import '../../../core/widgets/status_badge.dart';
 
@@ -63,12 +65,7 @@ class OrderRequestDocument {
   String get formattedIssuedDate =>
       DateFormat('MMM dd, yyyy • hh:mm a').format(issuedAt);
 
-  String get formattedTotalAmount {
-    return '₦${totalAmount.toStringAsFixed(0).replaceAllMapped(
-              RegExp(r'(\d{3})(?=\d)'),
-              (m) => '${m[1]},',
-            )}';
-  }
+  String get formattedTotalAmount => formatNaira(totalAmount);
 
   factory OrderRequestDocument.fromBooking(
     BookingModel booking, {
@@ -116,7 +113,7 @@ class ProofOfHandoverDocument {
   final String vehicleColor;
   final String deliveryAddress;
   final String driverName;
-  final String driverPhone;
+  final String dispatchPhone;
   final String? clientSignatureBase64;
   final bool isGoodConditionAcknowledged;
   final bool isInspectionCompleted;
@@ -131,7 +128,7 @@ class ProofOfHandoverDocument {
     required this.vehicleColor,
     required this.deliveryAddress,
     required this.driverName,
-    required this.driverPhone,
+    required this.dispatchPhone,
     this.clientSignatureBase64,
     this.isGoodConditionAcknowledged = true,
     this.isInspectionCompleted = true,
@@ -159,7 +156,7 @@ class ProofOfHandoverDocument {
       vehicleColor: booking.vehicle.color,
       deliveryAddress: booking.dropoff.address,
       driverName: booking.driverName ?? 'Assigned Logistics Captain',
-      driverPhone: booking.driverPhone ?? '+234 812 345 6789',
+      dispatchPhone: booking.dispatchPhone ?? AppConstants.supportPhone1,
       clientSignatureBase64: signatureBase64,
       isGoodConditionAcknowledged: isDone,
       isInspectionCompleted: isDone,

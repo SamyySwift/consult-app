@@ -286,13 +286,13 @@ class _HeroBackdrop extends StatelessWidget {
           left: 0,
           right: 0,
           height: height * 0.5,
-          // Modulate (not multiply) so the green tint only touches the photo's
+          // Modulate (not multiply) so the warm tint only touches the photo's
           // own pixels; multiply also paints transparent areas.
           child: Image.network(
             AppConstants.heroImageUrl,
             fit: BoxFit.cover,
             alignment: const Alignment(0.15, 0),
-            color: const Color(0xFF6E9C86),
+            color: const Color(0xFF9C7A6D),
             colorBlendMode: BlendMode.modulate,
             errorBuilder: (_, _, _) => const SizedBox.shrink(),
           ),

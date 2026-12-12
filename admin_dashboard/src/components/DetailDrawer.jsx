@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   BadgeCheck,
   Banknote,
@@ -7,6 +7,8 @@ import {
   CircleCheck,
   CircleDot,
   ClipboardList,
+  Download,
+  ExternalLink,
   FileText,
   Flag,
   MapPin,
@@ -14,6 +16,7 @@ import {
   Palette,
   Phone,
   Printer,
+  Receipt,
   ShieldCheck,
   Tag,
   Truck,
@@ -23,9 +26,12 @@ import {
   X,
 } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
-import { assignDriver, fetchBookingMedia, updateBookingStatus } from '../lib/api';
+import { assignDriver, downloadOrderPdf, fetchBookingMedia, updateBookingStatus } from '../lib/api';
 import { formatNaira, shortRef, vehicleName } from '../lib/format';
 import { ACTIVE } from '../lib/status';
+import { driverStateOf, driverWorkloads } from '../lib/drivers';
+import { DriverPicker } from './DriverPicker';
+import { JobExpenses } from './JobExpenses';
 import {
   Alert,
   Badge,
@@ -35,7 +41,9 @@ import {
   GlassIconButton,
   IconTile,
   KeyValueRow,
-  Select,
+  Lightbox,
+  PhotoThumb,
+  SearchField,
   StatusBadge,
   SurfaceCard,
   vehicleIcon,
@@ -59,6 +67,37 @@ function Rows({ children }) {
       {children}
     </SurfaceCard>
   );
+}
+
+function isImageFile(url = '') {
+  const clean = url.split('?')[0].toLowerCase();
+  return (
+    clean.endsWith('.jpg') ||
+    clean.endsWith('.jpeg') ||
+    clean.endsWith('.png') ||
+    clean.endsWith('.webp') ||
+    clean.endsWith('.gif') ||
+    clean.endsWith('.heic')
+  );
+}
+
+function getFileExtension(url = '') {
+  const clean = url.split('?')[0];
+  const parts = clean.split('.');
+  if (parts.length > 1) {
+    return parts.pop().toUpperCase();
+  }
+  return 'FILE';
+}
+
+function getFileName(url = '') {
+  try {
+    const clean = url.split('?')[0];
+    const segment = decodeURIComponent(clean.split('/').pop() || 'document');
+    return segment.replace(/^\d+[-_]/, '');
+  } catch {
+    return 'document';
+  }
 }
 
 /** Vertical version of the client's tracking timeline. */
@@ -140,14 +179,38 @@ export function DetailDrawer() {
   const [selectedDriverId, setSelectedDriverId] = useState('');
   const [assigning, setAssigning] = useState(false);
   const [assignError, setAssignError] = useState('');
+  const [driverSearch, setDriverSearch] = useState('');
   const [showDeliveryModal, setShowDeliveryModal] = useState(false);
+  // Open photo viewer: { items, startIndex, title, light }
+  const [viewer, setViewer] = useState(null);
+
+  // Drivers with the jobs they already hold; this booking is left out so the
+  // driver currently on it doesn't look busier than they are
+  const driverOptions = useMemo(
+    () => driverWorkloads(drivers, jobs, { excludeJobId: job?.id }),
+    [drivers, jobs, job?.id],
+  );
+  const freeCount = driverOptions.filter((d) => !d.busy).length;
+  const selectedDriver = driverOptions.find((d) => d.id === selectedDriverId) || null;
+  const matchingDrivers = useMemo(() => {
+    const q = driverSearch.trim().toLowerCase();
+    if (!q) return driverOptions;
+    return driverOptions.filter((d) =>
+      [d.name, d.phone, d.company].some((v) => (v || '').toLowerCase().includes(q)),
+    );
+  }, [driverOptions, driverSearch]);
+
+  // Every image the client attached, for stepping through them in the viewer
+  const imageDocs = (job?.documents || []).filter(isImageFile);
 
   const closeDrawer = () => {
     setSelectedJobId(null);
     setAssignMode(false);
     setSelectedDriverId('');
     setAssignError('');
+    setDriverSearch('');
     setShowDeliveryModal(false);
+    setViewer(null);
   };
 
   // ── Manual driver assignment ──────────────────────────────────────────────
@@ -163,6 +226,7 @@ export function DetailDrawer() {
       await fetchBookings();
       setAssignMode(false);
       setSelectedDriverId('');
+      setDriverSearch('');
     } catch (err) {
       setAssignError(err.message || 'Failed to assign driver. Please try again.');
     } finally {
@@ -171,6 +235,15 @@ export function DetailDrawer() {
   };
 
   const handleAction = async (action) => {
+    if (action === 'downloadOrder') {
+      try {
+        await downloadOrderPdf(job.dbId || job.id);
+      } catch (err) {
+        window.alert(err.message || 'Could not download the order.');
+      }
+      return;
+    }
+
     if (action === 'viewReceipt') {
       setShowDeliveryModal(true);
       return;
@@ -180,6 +253,7 @@ export function DetailDrawer() {
       // Pre-select current driver if one is already assigned
       setSelectedDriverId(job.driverId || '');
       setAssignError('');
+      setDriverSearch('');
       return;
     }
     if (action === 'cancel') {
@@ -195,9 +269,10 @@ export function DetailDrawer() {
 
     // Status-update actions
     const statusMap = {
-      markPickedUp:   'pickedUp',
-      markInTransit:  'inTransit',
-      markDelivered:  'completed',
+      markPickedUp:      'pickedUp',
+      markInTransit:     'inTransit',
+      markOutForDelivery:'outForDelivery',
+      markDelivered:     'completed',
     };
     const newStatus = statusMap[action];
     if (!newStatus) return;
@@ -249,6 +324,11 @@ export function DetailDrawer() {
               <Section title="Client & Driver">
                 <Rows>
                   <KeyValueRow icon={UserRound} label="Client">{job.customerName}</KeyValueRow>
+                  {job.createdByAdmin && (
+                    <KeyValueRow icon={ClipboardList} label="Source" className="text-white/70">
+                      Added by dispatch
+                    </KeyValueRow>
+                  )}
                   <KeyValueRow icon={Phone} label="Phone" className="text-white tabular-nums">{job.customerPhone}</KeyValueRow>
                   <KeyValueRow
                     icon={Truck}
@@ -280,6 +360,102 @@ export function DetailDrawer() {
                 </Rows>
               </Section>
 
+              {job.vehiclePhotos?.length > 0 && (
+                <Section
+                  title="Vehicle Photos"
+                  aside={
+                    <Badge tone="live" compact>
+                      {job.vehiclePhotos.length} photo{job.vehiclePhotos.length > 1 ? 's' : ''}
+                    </Badge>
+                  }
+                >
+                  <SurfaceCard radius="rounded-[20px]" className="p-4">
+                    <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-thin">
+                      {job.vehiclePhotos.map((img, idx) => (
+                        <PhotoThumb
+                          key={idx}
+                          src={img}
+                          alt={`Vehicle photo ${idx + 1}`}
+                          label={`View vehicle photo ${idx + 1} of ${job.vehiclePhotos.length}`}
+                          width={104}
+                          height={78}
+                          radius={12}
+                          fit="contain"
+                          onClick={() =>
+                            setViewer({
+                              items: job.vehiclePhotos.map((url, i) => ({
+                                url,
+                                label: `Vehicle photo ${i + 1} of ${job.vehiclePhotos.length}`,
+                              })),
+                              startIndex: idx,
+                              title: 'Vehicle photo',
+                            })
+                          }
+                        />
+                      ))}
+                    </div>
+                  </SurfaceCard>
+                </Section>
+              )}
+
+              {job.documents && job.documents.length > 0 && (
+                <Section
+                  title={`Client Documents (${job.documents.length})`}
+                  aside={<Badge tone="live" compact>{job.documents.length} file{job.documents.length > 1 ? 's' : ''}</Badge>}
+                >
+                  <div className="flex flex-col gap-2">
+                    {job.documents.map((docUrl, idx) => {
+                      const isImg = isImageFile(docUrl);
+                      const ext = getFileExtension(docUrl);
+                      const name = getFileName(docUrl);
+                      return (
+                        <SurfaceCard
+                          key={idx}
+                          radius="rounded-[16px]"
+                          className="p-3 flex items-center gap-3 hover:bg-white/[0.04] transition-colors border border-white/8"
+                        >
+                          {isImg ? (
+                            <PhotoThumb
+                              src={docUrl}
+                              alt={name}
+                              label={`View ${name}`}
+                              size={48}
+                              radius={10}
+                              fit="contain"
+                              onClick={() =>
+                                setViewer({
+                                  items: imageDocs.map((url) => ({ url, label: getFileName(url) })),
+                                  startIndex: imageDocs.indexOf(docUrl),
+                                  title: 'Client document',
+                                })
+                              }
+                            />
+                          ) : (
+                            <div className="size-12 rounded-[10px] bg-accent/10 border border-accent/20 flex flex-col items-center justify-center shrink-0">
+                              <FileText size={18} className="text-accent" />
+                              <span className="text-[9px] font-bold text-accent tracking-wider mt-0.5">{ext}</span>
+                            </div>
+                          )}
+                          <div className="flex-1 min-w-0">
+                            <p className="text-[13px] font-medium text-white truncate" title={name}>{name}</p>
+                            <p className="text-[11px] text-white/45 mt-0.5 uppercase tracking-wider">{ext} Document</p>
+                          </div>
+                          <a
+                            href={docUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="p-2 rounded-full hover:bg-white/10 text-white/60 hover:text-white transition-colors shrink-0"
+                            title="Open document in new tab"
+                          >
+                            <ExternalLink size={16} />
+                          </a>
+                        </SurfaceCard>
+                      );
+                    })}
+                  </div>
+                </Section>
+              )}
+
               <Section title="Route">
                 <Rows>
                   <KeyValueRow icon={CircleDot} label="Pickup">{job.pickup.address}</KeyValueRow>
@@ -301,11 +477,31 @@ export function DetailDrawer() {
                     </KeyValueRow>
                   )}
                   <KeyValueRow icon={Tag} label="Service">{job.serviceType}</KeyValueRow>
+                  <KeyValueRow
+                    icon={Receipt}
+                    label="Paid"
+                    className={job.paymentStatus === 'paid' ? 'text-success' : 'text-white/45'}
+                  >
+                    {job.paymentStatus === 'paid'
+                      ? `Yes${job.paymentChannel ? ` · ${job.paymentChannel}` : ''}`
+                      : 'Not yet'}
+                  </KeyValueRow>
                 </Rows>
               </Section>
 
+              <JobExpenses key={job.id} job={job} />
+
               {hasCondition && (
-                <Section title="Pickup Condition">
+                <Section
+                  title="Pickup Condition"
+                  aside={
+                    job.pickupConditionImages?.length > 0 ? (
+                      <Badge tone="live" compact>
+                        {job.pickupConditionImages.length} photo{job.pickupConditionImages.length > 1 ? 's' : ''}
+                      </Badge>
+                    ) : null
+                  }
+                >
                   <SurfaceCard radius="rounded-[20px]" className="p-4 flex flex-col gap-4">
                     {job.pickupConditionDesc && (
                       <p className="text-[13px] leading-relaxed text-white/85">{job.pickupConditionDesc}</p>
@@ -313,13 +509,25 @@ export function DetailDrawer() {
                     {job.pickupConditionImages?.length > 0 && (
                       <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-thin">
                         {job.pickupConditionImages.map((img, idx) => (
-                          <a key={idx} href={img} target="_blank" rel="noreferrer" className="shrink-0">
-                            <img
-                              src={img}
-                              alt={`Condition ${idx + 1}`}
-                              className="size-16 object-cover rounded-[14px] border border-line hover:opacity-80 transition-opacity"
-                            />
-                          </a>
+                          <PhotoThumb
+                            key={idx}
+                            src={img}
+                            alt={`Pickup condition photo ${idx + 1}`}
+                            label={`View pickup photo ${idx + 1} of ${job.pickupConditionImages.length}`}
+                            width={104}
+                            height={78}
+                            radius={12}
+                            fit="contain"
+                            onClick={() =>
+                              setViewer({
+                                items: job.pickupConditionImages.map((url, i) => ({
+                                  url,
+                                  label: `Pickup condition · photo ${i + 1} of ${job.pickupConditionImages.length}`,
+                                })),
+                                startIndex: idx,
+                              })
+                            }
+                          />
                         ))}
                       </div>
                     )}
@@ -339,9 +547,19 @@ export function DetailDrawer() {
                     )}
                   </Rows>
                   {job.clientSignatureBase64 ? (
-                    <div className="flex items-center justify-center min-h-[96px] p-3 rounded-[20px] bg-white">
+                    <button
+                      type="button"
+                      title="Click to view the signature full size"
+                      onClick={() =>
+                        setViewer({
+                          items: [{ url: job.clientSignatureBase64, label: 'Client signature' }],
+                          light: true,
+                        })
+                      }
+                      className="flex items-center justify-center min-h-[96px] p-3 rounded-[20px] bg-white cursor-zoom-in transition-opacity hover:opacity-90"
+                    >
                       <img src={job.clientSignatureBase64} alt="Client signature" className="max-h-20 object-contain" />
-                    </div>
+                    </button>
                   ) : (
                     <p className="px-1 text-[12px] italic text-white/45">No digital signature attached</p>
                   )}
@@ -360,22 +578,42 @@ export function DetailDrawer() {
             <div className="px-5 py-5 border-t border-white/8 shrink-0 flex flex-col gap-2.5">
               {assignMode ? (
                 <SurfaceCard radius="rounded-[20px]" className="p-4 flex flex-col gap-3">
-                  <Eyebrow>{job.driverId ? 'Reassign Driver' : 'Assign Driver'}</Eyebrow>
-                  <Select
-                    value={selectedDriverId}
-                    onChange={e => { setSelectedDriverId(e.target.value); setAssignError(''); }}
-                    aria-label="Driver"
-                  >
-                    <option value="" disabled>Select a driver</option>
-                    {drivers.length === 0 && (
-                      <option value="" disabled>No drivers available</option>
+                  <div className="flex items-center justify-between gap-3">
+                    <Eyebrow>{job.driverId ? 'Reassign Driver' : 'Assign Driver'}</Eyebrow>
+                    {driverOptions.length > 0 && (
+                      <span className="text-[11px] font-semibold text-white/45 tabular-nums">
+                        {freeCount} of {driverOptions.length} free
+                      </span>
                     )}
-                    {drivers.map(d => (
-                      <option key={d.id} value={d.id}>
-                        {d.full_name}{d.phone ? ` · ${d.phone}` : ''}
-                      </option>
-                    ))}
-                  </Select>
+                  </div>
+
+                  {driverOptions.length > 6 && (
+                    <SearchField
+                      value={driverSearch}
+                      onChange={setDriverSearch}
+                      placeholder="Search drivers…"
+                    />
+                  )}
+
+                  {driverOptions.length === 0 ? (
+                    <p className="text-[12px] text-white/50">No drivers are registered yet.</p>
+                  ) : matchingDrivers.length === 0 ? (
+                    <p className="text-[12px] text-white/50">No driver matches that search.</p>
+                  ) : (
+                    <DriverPicker
+                      options={matchingDrivers}
+                      selectedId={selectedDriverId}
+                      onSelect={(id) => { setSelectedDriverId(id); setAssignError(''); }}
+                    />
+                  )}
+
+                  {selectedDriver?.busy && (
+                    <Alert tone="warning">
+                      <span className="font-bold">{driverStateOf(selectedDriver.state).label}</span> — this driver
+                      already has {selectedDriver.jobs.length} other open{' '}
+                      {selectedDriver.jobs.length === 1 ? 'job' : 'jobs'}.
+                    </Alert>
+                  )}
 
                   {assignError && <p className="text-[12px] text-error">{assignError}</p>}
 
@@ -388,13 +626,20 @@ export function DetailDrawer() {
                     >
                       {assigning ? 'Assigning…' : 'Confirm assignment'}
                     </Button>
-                    <Button variant="glass" onClick={() => { setAssignMode(false); setAssignError(''); }}>
+                    <Button
+                      variant="glass"
+                      onClick={() => { setAssignMode(false); setAssignError(''); setDriverSearch(''); }}
+                    >
                       Cancel
                     </Button>
                   </div>
                 </SurfaceCard>
               ) : (
                 <>
+                  {/* The client's order, as sent to them — downloadable to forward on */}
+                  <Button variant="glass" icon={Download} onClick={() => handleAction('downloadOrder')}>
+                    Download order PDF
+                  </Button>
                   {(job.status === 'pending' || job.status === 'assigned') && (
                     <>
                       <Button variant="glass" icon={UserPlus} onClick={() => handleAction('assign')}>
@@ -424,6 +669,16 @@ export function DetailDrawer() {
                     </Button>
                   )}
                   {job.status === 'inTransit' && (
+                    <>
+                      <Button variant="glass" icon={MapPin} onClick={() => handleAction('markOutForDelivery')}>
+                        Mark out for delivery
+                      </Button>
+                      <Button icon={CircleCheck} onClick={() => handleAction('markDelivered')}>
+                        Mark as delivered
+                      </Button>
+                    </>
+                  )}
+                  {job.status === 'outForDelivery' && (
                     <Button icon={CircleCheck} onClick={() => handleAction('markDelivered')}>
                       Mark as delivered
                     </Button>
@@ -478,9 +733,21 @@ export function DetailDrawer() {
             <Eyebrow className="px-1">Client digital signature</Eyebrow>
             {job.clientSignatureBase64 ? (
               <div className="flex flex-col items-center gap-2 p-4 rounded-[20px] bg-white">
-                <img src={job.clientSignatureBase64} alt="Client signature" className="max-h-24 object-contain" />
+                <button
+                  type="button"
+                  title="Click to view the signature full size"
+                  onClick={() =>
+                    setViewer({
+                      items: [{ url: job.clientSignatureBase64, label: 'Client signature' }],
+                      light: true,
+                    })
+                  }
+                  className="cursor-zoom-in transition-opacity hover:opacity-85"
+                >
+                  <img src={job.clientSignatureBase64} alt="Client signature" className="max-h-24 object-contain" />
+                </button>
                 <div className="w-full pt-1 border-t border-gray-200 text-center text-[10px] text-gray-500">
-                  Digitally signed by recipient on delivery • Verified by Consult Logistics
+                  Digitally signed by recipient on delivery • Verified by Full Speed Logistics
                 </div>
               </div>
             ) : (
@@ -490,6 +757,17 @@ export function DetailDrawer() {
             )}
           </div>
         </Dialog>
+      )}
+
+      {/* ── Photo viewer ────────────────────────────────────── */}
+      {viewer && (
+        <Lightbox
+          items={viewer.items}
+          startIndex={viewer.startIndex || 0}
+          title={viewer.title}
+          light={viewer.light}
+          onClose={() => setViewer(null)}
+        />
       )}
     </>
   );

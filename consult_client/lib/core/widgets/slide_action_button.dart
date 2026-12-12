@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../theme/app_colors.dart';
@@ -26,7 +27,7 @@ class SlideActionButton extends StatefulWidget {
     this.knobColor,
     this.iconColor,
     this.textStyle,
-    this.icon = Icons.arrow_forward_rounded,
+    this.icon = CupertinoIcons.arrow_right,
     this.threshold = 0.72,
     this.allowTapToSlide = true,
   });
@@ -261,17 +262,17 @@ class _SlideActionButtonState extends State<SlideActionButton>
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              Icons.chevron_right_rounded,
+                              CupertinoIcons.chevron_right,
                               color: Colors.white.withValues(alpha: (0.45 * shimmer).clamp(0.0, 1.0)),
                               size: 20,
                             ),
                             Icon(
-                              Icons.chevron_right_rounded,
+                              CupertinoIcons.chevron_right,
                               color: Colors.white.withValues(alpha: (0.7 * shimmer).clamp(0.0, 1.0)),
                               size: 20,
                             ),
                             Icon(
-                              Icons.chevron_right_rounded,
+                              CupertinoIcons.chevron_right,
                               color: Colors.white.withValues(alpha: (0.95 * shimmer).clamp(0.0, 1.0)),
                               size: 20,
                             ),

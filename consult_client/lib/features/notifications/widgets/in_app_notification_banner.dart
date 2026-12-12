@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/app_colors.dart';
@@ -214,7 +215,7 @@ class _InAppNotificationWidgetState extends State<_InAppNotificationWidget>
               const SizedBox(width: 8),
               IconButton(
                 icon: const Icon(
-                  Icons.close_rounded,
+                  CupertinoIcons.xmark,
                   size: 18,
                   color: Colors.white60,
                 ),

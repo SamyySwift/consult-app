@@ -10,7 +10,7 @@
             ActionType = "Xcode.IDEStandardExecutionActionsCore.ExecutionActionType.ShellScriptAction">
             <ActionContent
                title = "Run Prepare Flutter Framework Script"
-               scriptText = "/bin/sh &quot;$FLUTTER_ROOT/packages/flutter_tools/bin/xcode_backend.sh&quot; prepare&#10;">
+               scriptText = "/bin/sh &quot;$FLUTTER_ROOT/packages/flutter_tools/bin/xcode_backend.sh&quot; prepare&#10;&#10;# flutter/flutter#162072: the generated SwiftPM manifest is written with&#10;# Flutter's own iOS minimum (15.0), but google_navigation_flutter requires&#10;# 16.0. Raise it after codegen and before Xcode resolves packages, or the&#10;# build fails on the platform mismatch.&#10;/usr/bin/sed -i &apos;&apos; &apos;s/\.iOS(&quot;15\.0&quot;)/.iOS(&quot;16.0&quot;)/&apos; &quot;$SRCROOT/Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage/Package.swift&quot; || true&#10;">
                <EnvironmentBuildable>
                   <BuildableReference
                      BuildableIdentifier = "primary"

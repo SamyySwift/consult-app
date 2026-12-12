@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../../../core/services/geocoding_service.dart';
@@ -140,7 +141,7 @@ class _MapLocationPickerState extends State<MapLocationPicker> {
             child: Center(
               child: Padding(
                 padding: const EdgeInsets.only(bottom: 44),
-                child: Icon(Icons.location_on, size: 48, color: context.colors.error),
+                child: Icon(CupertinoIcons.placemark_fill, size: 48, color: context.colors.error),
               ),
             ),
           ),
@@ -154,7 +155,7 @@ class _MapLocationPickerState extends State<MapLocationPicker> {
               backgroundColor: context.colors.surface,
               child: _locating
                   ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                  : Icon(Icons.my_location_rounded, color: context.colors.accent),
+                  : Icon(CupertinoIcons.location_fill, color: context.colors.accent),
             ),
           ),
 
@@ -179,7 +180,7 @@ class _MapLocationPickerState extends State<MapLocationPicker> {
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      Icon(Icons.location_on_outlined, color: context.colors.accent, size: 20),
+                      Icon(CupertinoIcons.placemark_fill, color: context.colors.accent, size: 20),
                       const SizedBox(width: 8),
                       Expanded(
                         child: _resolving || _place == null

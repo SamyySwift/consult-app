@@ -50,7 +50,7 @@ class SurfaceCard extends StatelessWidget {
 }
 
 /// Flat rounded square holding an icon, for the leading slot of a card or row.
-/// [tint] colours it for status (green active, amber waiting, red problem);
+/// [tint] colours it for status (accent active, amber waiting, red problem);
 /// leave it null for a neutral tile.
 class IconTile extends StatelessWidget {
   final IconData icon;

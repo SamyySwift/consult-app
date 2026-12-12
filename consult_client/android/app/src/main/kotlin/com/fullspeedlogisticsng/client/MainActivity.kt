@@ -1,4 +1,4 @@
-package com.fullspeedlogistics.client
+package com.fullspeedlogisticsng.client
 
 import io.flutter.embedding.android.FlutterActivity
 

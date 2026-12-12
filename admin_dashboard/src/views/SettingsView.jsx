@@ -28,7 +28,7 @@ function parseAmount(value) {
 
 function NairaInput({ value, onChange, label }) {
   return (
-    <div className="relative max-w-[180px]">
+    <div className="relative w-[170px] md:w-auto md:max-w-[180px]">
       <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[14px] font-semibold text-white/45 pointer-events-none">₦</span>
       <Input value={value} onChange={onChange} aria-label={label} inputMode="numeric" className="pl-9 tabular-nums" />
     </div>
@@ -110,7 +110,7 @@ export function SettingsView() {
   }
 
   return (
-    <div className="flex flex-col gap-5 px-8 pb-10 max-w-[1000px]">
+    <div className="flex flex-col gap-5 px-4 md:px-8 pb-10 max-w-[1000px]">
       <Toolbar summary={`${pricingData.length} service tiers`}>
         <Button icon={Save} onClick={handleSave} loading={saving}>
           {saving ? 'Saving…' : 'Save Changes'}
@@ -140,7 +140,7 @@ export function SettingsView() {
           }
         />
         {parseFloat(insurancePct) > 0 && (
-          <p className="mt-4 pl-[60px] text-[12px] text-white/55">
+          <p className="mt-4 md:pl-[60px] text-[12px] text-white/55">
             e.g. a ₦10,000,000 vehicle will pay ₦{Math.round(100000 * parseFloat(insurancePct)).toLocaleString('en-US')} for insurance.
           </p>
         )}
@@ -153,7 +153,7 @@ export function SettingsView() {
           subtitle="Base price and enclosed add-on for each tier, in naira."
           className="p-5"
         />
-        <table className="w-full text-left border-collapse">
+        <table className="w-full text-left border-collapse max-md:block max-md:[&>tbody]:block max-md:[&>thead]:hidden max-md:border-t max-md:border-white/6">
           <thead>
             <tr>
               <Th className="w-1/3 border-t">Service Tier</Th>
@@ -164,18 +164,18 @@ export function SettingsView() {
           <tbody>
             {pricingData.map((p, i) => (
               <Tr key={p.id}>
-                <Td>
+                <Td className="max-md:pb-2">
                   <div className="font-semibold text-white">{p.name}</div>
                   <div className="text-[12px] text-white/50 mt-0.5">{p.description}</div>
                 </Td>
-                <Td>
+                <Td label="Base price">
                   <NairaInput
                     label={`${p.name} base price`}
                     value={p.base_price_str}
                     onChange={(e) => handleChange(i, 'base_price_str', e.target.value)}
                   />
                 </Td>
-                <Td>
+                <Td label="Enclosed add-on">
                   <NairaInput
                     label={`${p.name} enclosed add-on`}
                     value={p.enclosed_addon_str}

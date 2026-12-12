@@ -129,7 +129,7 @@ void main() {
 
   group('Payments', () {
     BookingModel booking(String status, double amount) =>
-        BookingModel.fromSupabaseMap({
+        BookingModel.fromApiMap({
           'id': status,
           'status': status,
           'total_amount': amount,

@@ -1,13 +1,42 @@
 import { Resend } from 'resend';
 import dotenv from 'dotenv';
+import { BRAND, EmailRow, renderBrandEmail } from './emailLayout';
+import { OrderDocument } from './orderDocument';
 
 dotenv.config();
 
 const resendApiKey = process.env.RESEND_API_KEY;
 const resend = resendApiKey ? new Resend(resendApiKey) : null;
 const fromEmail = process.env.SENDER_EMAIL || 'onboarding@resend.dev';
+const from = `${BRAND.name} <${fromEmail}>`;
+
+/** Sends one rendered email, logging rather than throwing on failure. */
+async function deliver(to: string, subject: string, html: string, kind: string): Promise<boolean> {
+  console.log(`📨 [${kind}] ${to} | ${subject}`);
+
+  if (!resend) {
+    console.warn(`⚠️ RESEND_API_KEY not configured. ${kind} email to ${to} not sent.`);
+    return false;
+  }
+
+  try {
+    const { data, error } = await resend.emails.send({ from, to: [to], subject, html });
+
+    if (error) {
+      console.error(`❌ Resend API error sending ${kind} to ${to}:`, error);
+      return false;
+    }
+
+    console.log(`✅ ${kind} email sent via Resend:`, data?.id);
+    return true;
+  } catch (err) {
+    console.error(`❌ Failed to send ${kind} email to ${to}:`, err);
+    return false;
+  }
+}
 
 export async function sendOtpEmail(toEmail: string, otpCode: string): Promise<boolean> {
+  // Printed so a developer can still sign in with Resend unconfigured
   console.log(`📨 [OTP Dispatch] Target: ${toEmail} | Code: ${otpCode}`);
 
   if (!resend) {
@@ -15,65 +44,107 @@ export async function sendOtpEmail(toEmail: string, otpCode: string): Promise<bo
     return true;
   }
 
-  try {
-    const { data, error } = await resend.emails.send({
-      from: `Carpital Consult <${fromEmail}>`,
-      to: [toEmail],
-      subject: `${otpCode} is your Carpital Consult verification code`,
-      html: `
-        <!DOCTYPE html>
-        <html>
-        <head>
-          <meta charset="utf-8">
-          <style>
-            body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #0c0d0e; color: #ffffff; padding: 40px 20px; margin: 0; }
-            .container { max-width: 500px; margin: 0 auto; background-color: #17181c; border-radius: 20px; padding: 36px; border: 1px solid #282a30; box-shadow: 0 8px 30px rgba(0,0,0,0.4); text-align: center; }
-            .logo { font-size: 24px; font-weight: 800; color: #10B981; letter-spacing: -0.5px; margin-bottom: 24px; }
-            h1 { font-size: 22px; font-weight: 700; margin-bottom: 12px; color: #ffffff; }
-            p { font-size: 14px; color: #9ca3af; line-height: 1.6; margin: 0 0 20px; }
-            .otp-box { background: #22252c; border: 1.5px solid #10B981; border-radius: 12px; font-size: 34px; font-weight: 800; letter-spacing: 8px; color: #10B981; padding: 18px 24px; display: inline-block; margin: 16px 0 24px; }
-            .footer { font-size: 12px; color: #6b7280; border-top: 1px solid #282a30; padding-top: 20px; margin-top: 28px; }
-          </style>
-        </head>
-        <body>
-          <div class="container">
-            <div class="logo">⚡ Carpital Consult</div>
-            <h1>Verify Your Email</h1>
-            <p>Welcome! Please enter this 6-digit code in the app to complete your account registration:</p>
-            <div class="otp-box">${otpCode}</div>
-            <p>This verification code is valid for <strong>10 minutes</strong>. If you did not request this, you can safely ignore this email.</p>
-            <div class="footer">
-              &copy; ${new Date().getFullYear()} Carpital Consult Logistics. All rights reserved.
-            </div>
-          </div>
-        </body>
-        </html>
-      `,
-    });
+  return deliver(
+    toEmail,
+    `${otpCode} is your ${BRAND.name} verification code`,
+    renderBrandEmail({
+      preheader: `Your verification code is ${otpCode}. It expires in 10 minutes.`,
+      heading: 'Verify your email',
+      intro: `Welcome to ${BRAND.name}. Enter this code in the app to finish setting up your account.`,
+      highlight: { value: otpCode, caption: 'Valid for 10 minutes', letterSpacing: '8px' },
+      note: 'If you did not request this code, you can safely ignore this email.',
+    }),
+    'OTP'
+  );
+}
 
-    if (error) {
-      console.error('❌ Resend API Error:', error);
+/**
+ * A dashboard sign-up or sign-in code. Unlike the app's code, it stays out of
+ * the subject line and the logs, since the logs are readable by anyone with
+ * access to the Railway project and the code opens the admin dashboard.
+ */
+export async function sendAdminOtpEmail(
+  toEmail: string,
+  otpCode: string,
+  purpose: 'signup' | 'login'
+): Promise<boolean> {
+  if (!resend) {
+    if (process.env.NODE_ENV === 'production') {
+      console.error('❌ RESEND_API_KEY not configured. Admin code not sent.');
       return false;
     }
-
-    console.log('✅ Email sent successfully via Resend:', data?.id);
+    console.log(`📨 [Admin OTP, dev only] ${toEmail} | Code: ${otpCode}`);
     return true;
-  } catch (err) {
-    console.error('❌ Failed to send email via Resend:', err);
-    return false;
   }
+
+  const signup = purpose === 'signup';
+  return deliver(
+    toEmail,
+    signup ? `Confirm your ${BRAND.name} admin account` : `Your ${BRAND.name} admin sign-in code`,
+    renderBrandEmail({
+      preheader: `Your code is ${otpCode}. It expires in 10 minutes.`,
+      heading: signup ? 'Confirm your admin account' : 'Sign in to the dashboard',
+      intro: signup
+        ? `Enter this code on the dashboard to finish creating your ${BRAND.name} admin account.`
+        : `Enter this code on the dashboard to finish signing in to ${BRAND.name}.`,
+      highlight: { value: otpCode, caption: 'Valid for 10 minutes', letterSpacing: '8px' },
+      note: signup
+        ? 'If you did not try to create an admin account, ignore this email.'
+        : 'If you did not just try to sign in, someone has your password. Change it, and ignore this code.',
+    }),
+    signup ? 'Admin sign-up code' : 'Admin sign-in code'
+  );
 }
 
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+/** Sent once, after the email address is verified. */
+export async function sendWelcomeEmail(toEmail: string, firstName?: string): Promise<boolean> {
+  return deliver(
+    toEmail,
+    `Welcome to ${BRAND.name}`,
+    renderBrandEmail({
+      preheader: `Your ${BRAND.name} account is ready.`,
+      heading: `Welcome aboard${firstName ? `, ${firstName}` : ''}`,
+      intro: `Your ${BRAND.name} account is verified and ready. Book a vehicle transport in the app and we will keep you posted at every step — assigned, collected, in transit and delivered.`,
+      note: 'We will only email you about your bookings and your account.',
+    }),
+    'Welcome'
+  );
 }
 
-interface BookingStatusEmail {
+/**
+ * The client's copy of an order raised by dispatch. Built from the same
+ * [OrderDocument] as the downloadable PDF, so the email and the file staff
+ * send over never disagree.
+ */
+export async function sendOrderConfirmationEmail(
+  toEmail: string,
+  doc: OrderDocument
+): Promise<boolean> {
+  // Section headings become their own labelled row, which keeps the single
+  // table the layout offers readable without inventing a second component
+  const rows: EmailRow[] = [{ label: 'Booking', value: doc.reference }];
+  for (const section of doc.sections) {
+    for (const row of section.rows) rows.push(row);
+  }
+
+  const firstName = doc.clientName.trim().split(/\s+/)[0];
+
+  return deliver(
+    toEmail,
+    `Your booking with ${BRAND.name} (${doc.reference})`,
+    renderBrandEmail({
+      preheader: `Your vehicle transport order ${doc.reference} — ${doc.total}.`,
+      heading: 'Your transport order',
+      intro: `Hi ${firstName || 'there'}, we have set up your vehicle transport. Here is everything on the order — please check it over and tell us straight away if anything is wrong.`,
+      rows,
+      highlight: { value: doc.total, caption: doc.paid ? 'Paid in full' : 'Total payable' },
+      note: doc.paymentNote,
+    }),
+    'Order'
+  );
+}
+
+export interface BookingStatusEmail {
   toEmail: string;
   firstName?: string;
   subject: string;
@@ -81,73 +152,42 @@ interface BookingStatusEmail {
   body: string;
   reference?: string;
   vehicle?: string;
+  pickupAddress?: string;
   dropoffAddress?: string;
+  driverName?: string;
+  /**
+   * Dispatch's number, not the driver's. Clients are never given a driver's
+   * own line: they ring it mid-journey and distract the driver.
+   */
+  dispatchPhone?: string;
+  amount?: string;
+  /** Replaces the default "track it in the app" closing line. */
+  note?: string;
 }
 
 export async function sendBookingStatusEmail(email: BookingStatusEmail): Promise<boolean> {
-  console.log(`📨 [Status Email] ${email.toEmail} | ${email.subject}`);
+  const rows: EmailRow[] = [
+    email.reference ? { label: 'Booking', value: email.reference } : null,
+    email.vehicle ? { label: 'Vehicle', value: email.vehicle } : null,
+    email.pickupAddress ? { label: 'Collecting from', value: email.pickupAddress } : null,
+    email.dropoffAddress ? { label: 'Delivering to', value: email.dropoffAddress } : null,
+    email.driverName ? { label: 'Driver', value: email.driverName } : null,
+    email.dispatchPhone
+      ? { label: 'Contact us about this trip', value: email.dispatchPhone }
+      : null,
+    email.amount ? { label: 'Amount', value: email.amount } : null,
+  ].filter((row): row is EmailRow => row !== null);
 
-  if (!resend) {
-    console.warn('⚠️ RESEND_API_KEY not configured. Status email not sent.');
-    return false;
-  }
-
-  const details = [
-    email.reference ? ['Booking', email.reference] : null,
-    email.vehicle ? ['Vehicle', email.vehicle] : null,
-    email.dropoffAddress ? ['Delivering to', email.dropoffAddress] : null,
-  ]
-    .filter((d): d is string[] => d !== null)
-    .map(([label, value]) => `<tr><td class="label">${label}</td><td>${escapeHtml(value)}</td></tr>`)
-    .join('');
-
-  try {
-    const { data, error } = await resend.emails.send({
-      from: `Carpital Consult <${fromEmail}>`,
-      to: [email.toEmail],
-      subject: email.subject,
-      html: `
-        <!DOCTYPE html>
-        <html>
-        <head>
-          <meta charset="utf-8">
-          <style>
-            body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #0c0d0e; color: #ffffff; padding: 40px 20px; margin: 0; }
-            .container { max-width: 500px; margin: 0 auto; background-color: #17181c; border-radius: 20px; padding: 36px; border: 1px solid #282a30; }
-            .logo { font-size: 24px; font-weight: 800; color: #10B981; letter-spacing: -0.5px; margin-bottom: 24px; }
-            h1 { font-size: 22px; font-weight: 700; margin-bottom: 12px; color: #ffffff; }
-            p { font-size: 14px; color: #9ca3af; line-height: 1.6; margin: 0 0 20px; }
-            table { width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 20px; }
-            td { padding: 8px 0; border-bottom: 1px solid #282a30; color: #ffffff; vertical-align: top; }
-            td.label { color: #9ca3af; width: 120px; }
-            .footer { font-size: 12px; color: #6b7280; border-top: 1px solid #282a30; padding-top: 20px; margin-top: 28px; }
-          </style>
-        </head>
-        <body>
-          <div class="container">
-            <div class="logo">⚡ Carpital Consult</div>
-            <h1>${escapeHtml(email.heading)}</h1>
-            <p>Hi ${escapeHtml(email.firstName || 'there')}, ${escapeHtml(email.body)}</p>
-            <table>${details}</table>
-            <p>Open the Carpital Consult app and tap <strong>Track</strong> to see your vehicle live on the map.</p>
-            <div class="footer">
-              &copy; ${new Date().getFullYear()} Carpital Consult Logistics. All rights reserved.
-            </div>
-          </div>
-        </body>
-        </html>
-      `,
-    });
-
-    if (error) {
-      console.error('❌ Resend API Error:', error);
-      return false;
-    }
-
-    console.log('✅ Status email sent via Resend:', data?.id);
-    return true;
-  } catch (err) {
-    console.error('❌ Failed to send status email via Resend:', err);
-    return false;
-  }
+  return deliver(
+    email.toEmail,
+    email.subject,
+    renderBrandEmail({
+      preheader: email.body,
+      heading: email.heading,
+      intro: `Hi ${email.firstName?.trim() || 'there'}, ${email.body}`,
+      rows,
+      note: email.note ?? `Open the ${BRAND.name} app and tap Track to follow your vehicle on the map.`,
+    }),
+    'Status'
+  );
 }

@@ -23,9 +23,16 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   Future<void> _navigate() async {
-    await Future.delayed(const Duration(milliseconds: 2400));
-    if (!mounted) return;
+    // Touch the provider first so restoring the saved session runs alongside
+    // the splash animation, then wait for it. Reading isAuthenticated before
+    // the restore finishes reports a signed-out driver and would bounce them
+    // to the login screen on every launch.
     final auth = context.read<AuthProvider>();
+    await Future.wait([
+      Future<void>.delayed(const Duration(milliseconds: 2400)),
+      auth.ready,
+    ]);
+    if (!mounted) return;
     if (auth.isAuthenticated) {
       if (auth.driver?.isProfileCompleted == true) {
         context.go(AppRoutes.dashboard);

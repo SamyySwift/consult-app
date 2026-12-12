@@ -44,8 +44,15 @@ class TrackingSocket {
 
   final Set<String> _desiredBookingIds = {};
   final _updates = StreamController<DriverLocationUpdate>.broadcast();
+  final _notifications = StreamController<Map<String, dynamic>>.broadcast();
 
   Stream<DriverLocationUpdate> get updates => _updates.stream;
+
+  /// Notification rows the server pushes for the signed-in user. There's no
+  /// subscribe step: the server sends a user their own notifications once the
+  /// socket authenticates.
+  Stream<Map<String, dynamic>> get notifications => _notifications.stream;
+
   bool get isConnected => _authenticated;
 
   void connect() {
@@ -135,6 +142,11 @@ class TrackingSocket {
         }
         break;
 
+      case 'notification':
+        final row = msg['notification'];
+        if (row is Map<String, dynamic>) _notifications.add(row);
+        break;
+
       case 'error':
         debugPrint('TrackingSocket server error: ${msg['error']}');
         break;
@@ -172,5 +184,6 @@ class TrackingSocket {
     _reconnectTimer?.cancel();
     _teardown();
     _updates.close();
+    _notifications.close();
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -11,6 +12,7 @@ import '../../../core/utils/validators.dart';
 import '../../../core/widgets/glass.dart';
 import '../../../core/widgets/custom_text_field.dart';
 import '../widgets/auth_sheet_layout.dart';
+import '../widgets/google_logo.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -51,6 +53,38 @@ class _LoginScreenState extends State<LoginScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(auth.errorMessage ?? 'Login failed. Please try again.'),
+          backgroundColor: context.colors.error,
+        ),
+      );
+    }
+  }
+
+  Future<void> _handleAppleSignIn() async {
+    final auth = context.read<AuthProvider>();
+    final success = await auth.signInWithApple();
+    if (!mounted) return;
+    if (success) {
+      context.go(AppConstants.routeHome);
+    } else if (auth.errorMessage != null && auth.errorMessage!.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(auth.errorMessage!),
+          backgroundColor: context.colors.error,
+        ),
+      );
+    }
+  }
+
+  Future<void> _handleGoogleSignIn() async {
+    final auth = context.read<AuthProvider>();
+    final success = await auth.signInWithGoogle();
+    if (!mounted) return;
+    if (success) {
+      context.go(AppConstants.routeHome);
+    } else if (auth.errorMessage != null && auth.errorMessage!.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(auth.errorMessage!),
           backgroundColor: context.colors.error,
         ),
       );
@@ -112,7 +146,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       autofillHints: [AutofillHints.email],
                       textInputAction: TextInputAction.next,
                       borderRadius: _pillRadius,
-                      prefixIcon: Icon(Icons.mail_outline_rounded),
+                      prefixIcon: Icon(CupertinoIcons.envelope_fill),
                     )
                     .motionAware(context, delay: 200.ms)
                     .fadeIn(duration: 400.ms)
@@ -129,12 +163,12 @@ class _LoginScreenState extends State<LoginScreen> {
                       textInputAction: TextInputAction.done,
                       onFieldSubmitted: (_) => _submit(),
                       borderRadius: _pillRadius,
-                      prefixIcon: Icon(Icons.lock_outline_rounded),
+                      prefixIcon: Icon(CupertinoIcons.lock_fill),
                       suffixIcon: IconButton(
                         icon: Icon(
                           _obscurePassword
-                              ? Icons.visibility_off_outlined
-                              : Icons.visibility_outlined,
+                              ? CupertinoIcons.eye_slash_fill
+                              : CupertinoIcons.eye_fill,
                           color: context.colors.textLight,
                         ),
                         onPressed: () => setState(
@@ -173,6 +207,79 @@ class _LoginScreenState extends State<LoginScreen> {
                     .motionAware(context, delay: 400.ms)
                     .fadeIn(duration: 400.ms)
                     .slideY(begin: 0.1),
+
+                SizedBox(height: 20),
+
+                // Social divider
+                Row(
+                  children: [
+                    Expanded(
+                      child: Divider(
+                        color: Colors.white.withValues(alpha: 0.1),
+                        endIndent: 16,
+                      ),
+                    ),
+                    Text(
+                      'or sign in with',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.45),
+                        fontSize: 13,
+                      ),
+                    ),
+                    Expanded(
+                      child: Divider(
+                        color: Colors.white.withValues(alpha: 0.1),
+                        indent: 16,
+                      ),
+                    ),
+                  ],
+                ).motionAware(context, delay: 450.ms).fadeIn(duration: 400.ms),
+
+                SizedBox(height: 16),
+
+                // Social Sign In buttons
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    TapTarget(
+                      semanticLabel: 'Sign in with Apple',
+                      onTap: _handleAppleSignIn,
+                      child: Container(
+                        width: 52,
+                        height: 52,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
+                        ),
+                        child: Center(
+                          child: Icon(
+                            Icons.apple_rounded,
+                            color: Colors.white,
+                            size: 28,
+                          ),
+                        ),
+                      ),
+                    ),
+                    SizedBox(width: 16),
+                    TapTarget(
+                      semanticLabel: 'Sign in with Google',
+                      onTap: _handleGoogleSignIn,
+                      child: Container(
+                        width: 52,
+                        height: 52,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
+                        ),
+                        child: Center(
+                          child: GoogleLogo(size: 24),
+                        ),
+                      ),
+                    ),
+                  ],
+                ).motionAware(context, delay: 500.ms).fadeIn(duration: 400.ms),
 
                 SizedBox(height: 24),
 

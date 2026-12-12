@@ -243,7 +243,7 @@ class _DeliveryAcknowledgementSheetState
   }
 }
 
-/// Glass row with a rounded check box, lit green once ticked.
+/// Glass row with a rounded check box, lit with the accent once ticked.
 class _CheckTile extends StatelessWidget {
   final bool checked;
   final String title;
@@ -264,7 +264,7 @@ class _CheckTile extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => onChanged(!checked),
-        // Checked rows get a green hairline instead of a glow.
+        // Checked rows get an accent hairline instead of a glow.
         child: SurfaceCard(
           radius: 22,
           borderColor: checked

@@ -1,9 +1,41 @@
 import 'dart:math' as math;
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../utils/motion.dart';
 import 'surface.dart';
+
+/// Switches the real backdrop blur off for everything beneath it.
+///
+/// A [BackdropFilter] costs a full render pass, and over a platform view such
+/// as a GoogleMap that pass has to read the composited native surface back
+/// every frame. A handful of blurred surfaces over a map is enough to stall
+/// the whole app on iOS, so screens that put glass over a map wrap themselves
+/// in this. Blurred surfaces inside the scope fall back to an opaque dark
+/// base, which over a dark map reads almost identically.
+class GlassBlurScope extends InheritedWidget {
+  /// Whether descendants may use a real backdrop blur.
+  final bool enabled;
+
+  const GlassBlurScope({
+    super.key,
+    required this.enabled,
+    required super.child,
+  });
+
+  /// True unless an ancestor scope has switched blurring off.
+  static bool allows(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<GlassBlurScope>()?.enabled ??
+      true;
+
+  /// Stand-in for the blur: dark enough that map detail doesn't read through.
+  static const Color fallbackFill = Color(0xE6101311);
+
+  @override
+  bool updateShouldNotify(GlassBlurScope oldWidget) =>
+      enabled != oldWidget.enabled;
+}
 
 /// Frosted-glass surface: a faint white fill, a light gradient rim and,
 /// optionally, a real backdrop blur and an accent glow.
@@ -41,6 +73,8 @@ class GlassContainer extends StatelessWidget {
   Widget build(BuildContext context) {
     final shape = BorderRadius.circular(radius);
     final fill = tint ?? Colors.white;
+    // A surrounding GlassBlurScope can veto the blur - see that class.
+    final useBlur = blur && GlassBlurScope.allows(context);
 
     Widget body = Container(
       width: width,
@@ -57,13 +91,22 @@ class GlassContainer extends StatelessWidget {
       child: child,
     );
 
-    if (blur) {
+    if (useBlur) {
       body = ClipRRect(
         borderRadius: shape,
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
           child: body,
         ),
+      );
+    } else if (blur) {
+      // Nothing is softening what shows through, so give the fill a base.
+      body = DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: shape,
+          color: GlassBlurScope.fallbackFill,
+        ),
+        child: body,
       );
     }
 
@@ -411,7 +454,7 @@ class GlassPageHeader extends StatelessWidget {
         child: Row(
           children: [
             GlassIconButton(
-              icon: Icons.chevron_left_rounded,
+              icon: CupertinoIcons.chevron_left,
               semanticLabel: 'Back',
               onTap: onBack ?? () => Navigator.of(context).maybePop(),
             ),
@@ -856,7 +899,7 @@ class GlassPillButton extends StatelessWidget {
               ),
               const SizedBox(width: 4),
               Icon(
-                Icons.chevron_right_rounded,
+                CupertinoIcons.chevron_right,
                 size: 20,
                 color: Colors.white.withValues(alpha: 0.7),
               ),

@@ -35,6 +35,7 @@ export function AppProvider({ children }) {
     if (s === 'delivered' || s === 'completed') return 'completed';
     if (s === 'pickedup' || s === 'picked_up') return 'pickedUp';
     if (s === 'intransit' || s === 'in_transit') return 'inTransit';
+    if (s === 'outfordelivery' || s === 'out_for_delivery') return 'outForDelivery';
     if (s === 'confirmed') return 'confirmed';
     if (s === 'assigned') return 'assigned';
     if (s === 'cancelled') return 'cancelled';
@@ -99,6 +100,10 @@ export function AppProvider({ children }) {
       insuranceFee: Number(b.insurance_fee) || Number(b.insurance_amount) || 0,
       totalAmount: Number(b.total_amount) || 75000,
       status: normalizeStatus(b.status),
+      // Entered by dispatch rather than booked in the client app
+      createdByAdmin: !!b.created_by_admin,
+      paymentStatus: b.payment_status || 'unpaid',
+      paymentChannel: b.payment_channel || null,
       createdAt: formatRelativeTime(b.created_at),
       createdAtRaw: b.created_at,
       assignedAt: b.assigned_at ? formatRelativeTime(b.assigned_at) : (b.driver_id ? formatRelativeTime(b.created_at) : null),
@@ -108,6 +113,17 @@ export function AppProvider({ children }) {
       clientAcknowledgedAt: b.client_acknowledged_at ? formatRelativeTime(b.client_acknowledged_at) : null,
       // Photos, voice note and signature load when the booking is opened
       pickupConditionDesc: b.pickup_condition_desc,
+      documents: Array.isArray(b.document_paths)
+        ? b.document_paths
+        : (typeof b.document_paths === 'string'
+            ? (() => { try { return JSON.parse(b.document_paths); } catch { return []; } })()
+            : []),
+      // Photos of the vehicle the client attached while booking (up to 5)
+      vehiclePhotos: Array.isArray(b.vehicle_photos)
+        ? b.vehicle_photos
+        : (typeof b.vehicle_photos === 'string'
+            ? (() => { try { return JSON.parse(b.vehicle_photos); } catch { return []; } })()
+            : []),
     };
   };
 

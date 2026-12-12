@@ -247,7 +247,7 @@ class _RimPainter extends CustomPainter {
 
 // ── Page scaffolding ──────────────────────────────────────────────────────
 
-/// Pure black with a dark green glow across the top of the screen.
+/// Pure black with a dark warm glow across the top of the screen.
 class AuroraBackground extends StatelessWidget {
   const AuroraBackground({super.key});
 
@@ -270,7 +270,7 @@ class AuroraBackground extends StatelessWidget {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 stops: [0, 0.5, 1],
-                colors: [Color(0xFF12301F), Color(0xFF07140D), Colors.black],
+                colors: [Color(0xFF301A12), Color(0xFF140B07), Colors.black],
               ),
             ),
           ),
@@ -528,7 +528,7 @@ class GlassSegmentedControl extends StatelessWidget {
 
 // ── Metrics ───────────────────────────────────────────────────────────────
 
-/// Mint gradient used for hero numbers.
+/// Accent gradient used for hero numbers.
 class GradientNumber extends StatelessWidget {
   final String text;
   final double fontSize;
@@ -869,7 +869,7 @@ class GlassPillButton extends StatelessWidget {
 }
 
 /// Primary call to action: a dark glass pill with an accent aurora glowing
-/// along its bottom edge (Opal's "Continue" button, in our greens).
+/// along its bottom edge (Opal's "Continue" button, in our accent).
 class GlowButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -7,7 +7,6 @@ import '../../../core/utils/motion.dart';
 import '../providers/booking_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/constants/app_constants.dart';
-import '../../../../core/widgets/tap_target.dart';
 import '../../../../core/widgets/custom_button.dart';
 
 class Step7Confirmation extends StatelessWidget {
@@ -17,8 +16,6 @@ class Step7Confirmation extends StatelessWidget {
   Widget build(BuildContext context) {
     return Consumer<BookingProvider>(
       builder: (context, prov, _) {
-        final lastBooking = prov.bookings.isNotEmpty ? prov.bookings.first : null;
-        final bookingId = lastBooking?.id ?? 'BK------';
 
         return Scaffold(
           backgroundColor: context.colors.background,
@@ -44,7 +41,7 @@ class Step7Confirmation extends StatelessWidget {
                         ),
                       ],
                     ),
-                    child: Icon(Icons.check_circle_rounded, color: context.colors.success, size: 64),
+                    child: Icon(CupertinoIcons.checkmark_circle_fill, color: context.colors.success, size: 64),
                   )
                       .motionAware(context)
                       .scale(duration: 600.ms, curve: Curves.elasticOut)
@@ -65,63 +62,6 @@ class Step7Confirmation extends StatelessWidget {
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 15, color: context.colors.textSecondary, height: 1.5),
                   ).motionAware(context, delay: 400.ms).fadeIn(duration: 400.ms),
-
-                  SizedBox(height: 32),
-
-                  // Booking ID card
-                  Container(
-                    padding: EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [Color(0xFF0A1628), Color(0xFF1E3A5F)],
-                      ),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Column(
-                      children: [
-                        Text(
-                          'Booking Reference',
-                          style: TextStyle(color: Colors.white60, fontSize: 13),
-                        ),
-                        SizedBox(height: 8),
-                        Text(
-                          bookingId,
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 28,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 2,
-                          ),
-                        ),
-                        SizedBox(height: 12),
-                        TapTarget(
-                          onTap: () {
-                            Clipboard.setData(ClipboardData(text: bookingId));
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('Booking ID copied!')),
-                            );
-                          },
-                          child: Container(
-                            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.copy_rounded, color: Colors.white70, size: 16),
-                                SizedBox(width: 6),
-                                Text('Copy ID', style: TextStyle(color: Colors.white70, fontSize: 13)),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ).motionAware(context, delay: 500.ms).fadeIn(duration: 400.ms).slideY(begin: 0.1),
 
                   SizedBox(height: 24),
 
@@ -145,7 +85,7 @@ class Step7Confirmation extends StatelessWidget {
                           number: '1',
                           title: 'Confirmation Email',
                           subtitle: 'A confirmation with details has been sent to your email',
-                          icon: Icons.mail_rounded,
+                          icon: CupertinoIcons.envelope_fill,
                           color: context.colors.info,
                         ),
                         SizedBox(height: 12),
@@ -153,7 +93,7 @@ class Step7Confirmation extends StatelessWidget {
                           number: '2',
                           title: 'Driver Assigned',
                           subtitle: 'A driver will be assigned 24 hours before pickup',
-                          icon: Icons.person_rounded,
+                          icon: CupertinoIcons.person_fill,
                           color: context.colors.warning,
                         ),
                         SizedBox(height: 12),
@@ -161,7 +101,7 @@ class Step7Confirmation extends StatelessWidget {
                           number: '3',
                           title: 'Pickup Day',
                           subtitle: 'Driver will call you 30 minutes before arrival',
-                          icon: Icons.directions_car_rounded,
+                          icon: CupertinoIcons.car_fill,
                           color: context.colors.accent,
                         ),
                         SizedBox(height: 12),
@@ -169,7 +109,7 @@ class Step7Confirmation extends StatelessWidget {
                           number: '4',
                           title: 'Track in Real Time',
                           subtitle: 'Monitor your vehicle\'s journey live on the map',
-                          icon: Icons.my_location_rounded,
+                          icon: CupertinoIcons.location_fill,
                           color: context.colors.success,
                           isLast: true,
                         ),
@@ -184,7 +124,7 @@ class Step7Confirmation extends StatelessWidget {
                     onPressed: () {
                       context.go(AppConstants.routeTrack);
                     },
-                    icon: Icon(Icons.my_location_rounded, color: Colors.white, size: 18),
+                    icon: Icon(CupertinoIcons.location_fill, color: Colors.white, size: 18),
                   ).motionAware(context, delay: 700.ms).fadeIn(),
 
                   SizedBox(height: 12),

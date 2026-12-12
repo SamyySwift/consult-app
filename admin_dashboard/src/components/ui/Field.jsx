@@ -2,7 +2,7 @@ import { ChevronDown, Search } from 'lucide-react';
 
 // Filled, borderless at rest, accent border on focus (client InputDecorationTheme)
 const CONTROL =
-  'w-full bg-surface-variant border-[1.5px] border-transparent px-4 text-[14px] font-medium text-white placeholder:text-subtle placeholder:font-normal outline-none transition-colors focus:border-accent';
+  'w-full bg-surface-variant border-[1.5px] border-transparent px-4 text-[16px] md:text-[14px] font-medium text-white placeholder:text-subtle placeholder:font-normal outline-none transition-colors focus:border-accent';
 
 /** A label above its control, with an optional hint underneath. */
 export function Field({ label, hint, className = '', children }) {
@@ -34,7 +34,7 @@ export function Select({ className = '', children, ...props }) {
   );
 }
 
-/** Pill search box whose icon turns green while focused. */
+/** Pill search box whose icon turns accent while focused. */
 export function SearchField({ value, onChange, placeholder, className = '' }) {
   return (
     <div className={`group relative ${className}`}>

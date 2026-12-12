@@ -30,14 +30,19 @@ class AppConstants {
   static const String heroImageUrl =
       'https://images.unsplash.com/photo-1519003722824-194d4455a60c?q=80&w=2000&auto=format&fit=crop';
 
-  // Supabase Configuration
-  static const String supabaseUrl = 'https://ulksjcitenlxtvxwvktw.supabase.co';
-  static String get supabaseAnonKey =>
-      dotenv.env['SUPABASE_ANON_KEY'] ?? '';
-
   // Railway API Configuration
   static String get apiBaseUrl =>
       dotenv.env['API_BASE_URL'] ?? 'https://carpitalconsult.com';
+
+  static String get wsBaseUrl {
+    final base = apiBaseUrl;
+    if (base.startsWith('https://')) {
+      return 'wss://${base.substring(8)}';
+    } else if (base.startsWith('http://')) {
+      return 'ws://${base.substring(7)}';
+    }
+    return 'wss://$base';
+  }
 
   // Storage Keys
   static const String keyUserData = 'driver_user_data';

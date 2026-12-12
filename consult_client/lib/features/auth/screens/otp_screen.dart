@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -176,7 +177,7 @@ class _OtpScreenState extends State<OtpScreen> {
                       SizedBox(height: 12),
                       IconButton(
                         icon: Icon(
-                          Icons.arrow_back_rounded,
+                          CupertinoIcons.arrow_left,
                           color: Colors.white,
                         ),
                         onPressed: () => context.go(AppConstants.routeRegister),
@@ -194,7 +195,7 @@ class _OtpScreenState extends State<OtpScreen> {
                                 shape: BoxShape.circle,
                               ),
                               child: Icon(
-                                Icons.mark_email_read_outlined,
+                                CupertinoIcons.envelope_open_fill,
                                 size: 40,
                                 color: Colors.white,
                               ),
@@ -305,7 +306,7 @@ class _OtpScreenState extends State<OtpScreen> {
                                               ? null
                                               : _resendCode,
                                           icon: Icon(
-                                            Icons.refresh_rounded,
+                                            CupertinoIcons.arrow_clockwise,
                                             size: 18,
                                           ),
                                           label: Text('Resend Code'),

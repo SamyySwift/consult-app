@@ -8,11 +8,13 @@ import '../models/job_model.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/services/driver_location_access.dart';
 import '../../../core/services/navigation_service.dart';
+import '../../../core/services/driver_notification_service.dart';
 
 class JobProvider extends ChangeNotifier with WidgetsBindingObserver {
   List<JobModel> _allJobs = [];
   bool _isLoading = false;
   bool _hasLoadedFromApi = false;
+  StreamSubscription<DriverNotificationModel>? _notificationSub;
   Timer? _pollingTimer;
   // Polls fetch only open jobs; the full list, history included, loads at
   // start, when a job leaves the open set, and at least this often
@@ -58,12 +60,18 @@ class JobProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
     _navLocationSub = NavigationService.instance.locations.listen(_onNavLocation);
     NavigationService.instance.guiding.addListener(_onGuidingChanged);
+
+    // Auto-refresh jobs when a new job or status update arrives via push notification
+    _notificationSub = DriverNotificationService.instance.onNotification.listen((_) {
+      fetchJobs();
+    });
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     NavigationService.instance.guiding.removeListener(_onGuidingChanged);
+    _notificationSub?.cancel();
     _navLocationSub?.cancel();
     _serviceStatusSub?.cancel();
     _pollingTimer?.cancel();
@@ -95,7 +103,7 @@ class JobProvider extends ChangeNotifier with WidgetsBindingObserver {
     );
     if (!res.isSuccess || res.data == null) return null;
     return (res.data as List<dynamic>)
-        .map((item) => JobModel.fromSupabaseMap(item as Map<String, dynamic>))
+        .map((item) => JobModel.fromApiMap(item as Map<String, dynamic>))
         .toList();
   }
 
@@ -194,6 +202,13 @@ class JobProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// The single current active job (there should only be one at a time).
   /// The most urgent active job.
   JobModel? get activeJob => activeJobs.isNotEmpty ? activeJobs.first : null;
+
+  /// Every job whose client should see this truck, including ones still
+  /// waiting to be accepted. Drives location reporting only — the driver's own
+  /// screens keep using [activeJobs], so an unaccepted job is not presented to
+  /// them as work in progress.
+  List<JobModel> get trackableJobs =>
+      _allJobs.where((j) => j.isTrackable).toList();
 
   /// True when the driver currently has an active delivery.
   bool get hasActiveDelivery => activeJob != null;
@@ -494,8 +509,9 @@ class JobProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  /// Sends the driver's position for every active job: each of those clients
-  /// is tracking the same truck.
+  /// Sends the driver's position for every job the truck is carrying or on its
+  /// way to collect: all of those clients are tracking the same vehicle, and
+  /// navigating to one of them must not hide the truck from the rest.
   Future<void> _postLocation({
     required double lat,
     required double lng,
@@ -505,7 +521,7 @@ class JobProvider extends ChangeNotifier with WidgetsBindingObserver {
     double? etaS,
     double? remainingM,
   }) async {
-    final jobIds = activeJobs.map((j) => j.id).toList();
+    final jobIds = trackableJobs.map((j) => j.id).toList();
     if (jobIds.isEmpty) return;
     try {
       await ApiClient.instance.post('/api/driver/location', {

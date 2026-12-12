@@ -3,6 +3,8 @@
     <!-- "Use my current location" when choosing pickup/delivery addresses -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     <application
         android:label="Full Speed Logistics"
         android:name="${applicationName}"
@@ -33,6 +35,12 @@
         <meta-data
             android:name="com.google.android.geo.API_KEY"
             android:value="${googleMapsApiKey}" />
+        <!-- A push that arrives while the app is closed is drawn by the
+             system, which needs the channel named up front. Matches the
+             channel LocalNotificationService creates for foreground pushes. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="consult_notifications_channel" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

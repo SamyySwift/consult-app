@@ -19,7 +19,7 @@ export function SectionHeader({ title, subtitle, action, className = '' }) {
   );
 }
 
-/** Heading for a card: green icon tile, title and subtitle (client wizard sections). */
+/** Heading for a card: accent icon tile, title and subtitle (client wizard sections). */
 export function CardHeader({ icon, title, subtitle, action, className = '' }) {
   return (
     <div className={`flex flex-wrap items-center gap-4 ${className}`}>
@@ -38,7 +38,7 @@ export function Toolbar({ summary, children }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 shrink-0">
       <p className="text-[13px] text-white/55">{summary}</p>
-      <div className="flex flex-wrap items-center gap-3">{children}</div>
+      <div className="flex flex-wrap items-center gap-3 max-md:w-full max-md:[&>*:first-child]:flex-1 max-md:[&>*:first-child]:min-w-[180px]">{children}</div>
     </div>
   );
 }

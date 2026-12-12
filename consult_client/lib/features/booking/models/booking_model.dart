@@ -1,6 +1,10 @@
 import 'dart:math';
 import '../../../core/widgets/status_badge.dart';
 
+/// How many photos of the vehicle a client may attach to one booking.
+/// There is no minimum — the photos are optional.
+const int maxVehiclePhotos = 5;
+
 enum VehicleType { sedan, suv, truck, van, motorcycle }
 enum ServiceType { standard, express, whiteGlove }
 enum TransportMode { open, enclosed }
@@ -66,13 +70,18 @@ class BookingModel {
   final TransportMode transportMode;
   final bool hasInsurance;
   final List<String> documentPaths;
+  /// Photos of the vehicle the client attached while booking (up to 5).
+  final List<String> vehiclePhotos;
   final double basePrice;
   final double insuranceFee;
   final double totalAmount;
   final BookingStatusEnum status;
   final DateTime createdAt;
   final String? driverName;
-  final String? driverPhone;
+  /// Dispatch's line, not the driver's own number. The server substitutes it
+  /// deliberately: a client who can ring the driver directly does so
+  /// mid-journey, which takes the driver's attention off the road.
+  final String? dispatchPhone;
   final String? paymentReference;
   final String? clientSignatureUrl;
   final double? driverLat;
@@ -96,13 +105,14 @@ class BookingModel {
     required this.transportMode,
     required this.hasInsurance,
     required this.documentPaths,
+    this.vehiclePhotos = const [],
     required this.basePrice,
     required this.insuranceFee,
     required this.totalAmount,
     required this.status,
     required this.createdAt,
     this.driverName,
-    this.driverPhone,
+    this.dispatchPhone,
     this.paymentReference,
     this.clientSignatureUrl,
     this.driverLat,
@@ -130,13 +140,14 @@ class BookingModel {
         transportMode: transportMode,
         hasInsurance: hasInsurance,
         documentPaths: documentPaths,
+        vehiclePhotos: vehiclePhotos,
         basePrice: basePrice,
         insuranceFee: insuranceFee,
         totalAmount: totalAmount,
         status: status,
         createdAt: createdAt,
         driverName: driverName,
-        driverPhone: driverPhone,
+        dispatchPhone: dispatchPhone,
         paymentReference: paymentReference,
         clientSignatureUrl: clientSignatureUrl,
         driverLat: lat,
@@ -179,7 +190,7 @@ class BookingModel {
     return fallback;
   }
 
-  factory BookingModel.fromSupabaseMap(Map<String, dynamic> json) {
+  factory BookingModel.fromApiMap(Map<String, dynamic> json) {
     // Parse VehicleType
     VehicleType vehicleType = VehicleType.sedan;
     final vTypeStr = (json['vehicle_type'] as String?)?.toLowerCase();
@@ -243,6 +254,12 @@ class BookingModel {
       docPaths = rawDocPaths.map((e) => e.toString()).toList();
     }
 
+    final rawVehiclePhotos = json['vehicle_photos'];
+    List<String> vehiclePhotos = [];
+    if (rawVehiclePhotos is List) {
+      vehiclePhotos = rawVehiclePhotos.map((e) => e.toString()).toList();
+    }
+
     return BookingModel(
       id: json['id'] as String? ?? '',
       userId: json['user_id'] as String? ?? '',
@@ -272,6 +289,7 @@ class BookingModel {
       transportMode: transportMode,
       hasInsurance: json['has_insurance'] as bool? ?? false,
       documentPaths: docPaths,
+      vehiclePhotos: vehiclePhotos,
       basePrice: _parseDouble(json['base_price'], 75000),
       insuranceFee: _parseDouble(json['insurance_fee'], 0),
       totalAmount: _parseDouble(json['total_amount'], 75000),
@@ -280,7 +298,7 @@ class BookingModel {
           ? DateTime.tryParse(json['created_at'] as String) ?? DateTime.now()
           : DateTime.now(),
       driverName: _driverName(json),
-      driverPhone: json['driver_phone'] as String?,
+      dispatchPhone: json['driver_phone'] as String?,
       paymentReference: json['payment_reference'] as String?,
       clientSignatureUrl: json['client_signature_url'] as String?,
       driverLat: json['driver_lat'] != null ? _parseDouble(json['driver_lat'], 0) : null,
@@ -291,38 +309,6 @@ class BookingModel {
     );
   }
 
-  Map<String, dynamic> toSupabaseMap() => {
-        'id': id,
-        'user_id': userId,
-        'vehicle_type': vehicle.type.name,
-        'vehicle_make': vehicle.make,
-        'vehicle_model': vehicle.model,
-        'vehicle_year': vehicle.year,
-        'vehicle_color': vehicle.color,
-        'vehicle_vin': vehicle.vin,
-        'vehicle_value': vehicle.vehicleValue,
-        'pickup_address': pickup.address,
-        'pickup_lat': pickup.lat,
-        'pickup_lng': pickup.lng,
-        'pickup_datetime': pickup.scheduledDateTime?.toIso8601String(),
-        'dropoff_address': dropoff.address,
-        'dropoff_lat': dropoff.lat,
-        'dropoff_lng': dropoff.lng,
-        'service_type': serviceType.name,
-        'transport_mode': transportMode.name,
-        'has_insurance': hasInsurance,
-        'document_paths': documentPaths,
-        'base_price': basePrice,
-        'insurance_fee': insuranceFee,
-        'total_amount': totalAmount,
-        'status': status.name,
-        'driver_name': driverName,
-        'driver_phone': driverPhone,
-        'payment_reference': paymentReference,
-        'client_signature_url': clientSignatureUrl,
-        'driver_lat': driverLat,
-        'driver_lng': driverLng,
-      };
 }
 
 // Draft model while filling the wizard
@@ -348,6 +334,9 @@ class BookingDraft {
   TransportMode transportMode = TransportMode.open;
   bool hasInsurance = false;
   List<String> documentPaths = [];
+  /// Optional photos of the vehicle; the wizard allows at most
+  /// [maxVehiclePhotos] and no minimum.
+  List<String> vehiclePhotos = [];
 
   bool get isVehicleComplete =>
       vehicleType != null &&
@@ -378,7 +367,7 @@ class BookingDraft {
 
   double get totalPrice => basePrice + enclosedAddon + computedInsuranceFee;
 
-  Map<String, dynamic> toSupabaseInsertMap(String userId) {
+  Map<String, dynamic> toInsertMap(String userId) {
     final bookingId = 'JB${100000 + Random().nextInt(900000)}';
     return {
       'id': bookingId,
@@ -401,6 +390,7 @@ class BookingDraft {
       'transport_mode': transportMode.name,
       'has_insurance': hasInsurance,
       'document_paths': documentPaths,
+      'vehicle_photos': vehiclePhotos,
       'base_price': basePrice,
       'insurance_fee': computedInsuranceFee,
       'total_amount': totalPrice,
@@ -437,6 +427,7 @@ class BookingDraft {
       transportMode: transportMode,
       hasInsurance: hasInsurance,
       documentPaths: documentPaths,
+      vehiclePhotos: vehiclePhotos,
       basePrice: basePrice,
       insuranceFee: computedInsuranceFee,
       totalAmount: totalPrice,

@@ -3,10 +3,9 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
+  app_links_linux
   file_selector_linux
-  gtk
   record_linux
-  smart_auth
   url_launcher_linux
 )
 

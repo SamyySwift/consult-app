@@ -1,7 +1,7 @@
 import { LoaderCircle } from 'lucide-react';
 import { IconTile, SurfaceCard } from './SurfaceCard';
 
-/** Card with a green icon, a title, a line of help and an optional action. */
+/** Card with an accent icon, a title, a line of help and an optional action. */
 export function EmptyState({ icon, title, subtitle, action, className = '' }) {
   return (
     <SurfaceCard radius="rounded-[30px]" className={`flex flex-col items-center px-6 pt-7 pb-6 text-center ${className}`}>

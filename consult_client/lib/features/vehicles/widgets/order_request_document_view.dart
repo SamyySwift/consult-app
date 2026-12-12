@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:qr_flutter/qr_flutter.dart';
+import '../../../../core/utils/formatters.dart';
 import '../models/vehicle_document_model.dart';
 
 class OrderRequestDocumentView extends StatelessWidget {
@@ -16,7 +18,7 @@ class OrderRequestDocumentView extends StatelessWidget {
         title: const Text('Order Request Document', style: TextStyle(fontSize: 16)),
         actions: [
           IconButton(
-            icon: const Icon(Icons.share_rounded),
+            icon: const Icon(CupertinoIcons.square_arrow_up_fill),
             onPressed: () {
               // Share logic (e.g., generate PDF or image)
               ScaffoldMessenger.of(context).showSnackBar(
@@ -212,10 +214,7 @@ class OrderRequestDocumentView extends StatelessWidget {
   }
 
   String _formatMoney(double value) {
-    return value.toStringAsFixed(0).replaceAllMapped(
-          RegExp(r'(\d{3})(?=\d)'),
-          (m) => '${m[1]},',
-        );
+    return formatNaira(value).replaceAll('₦', '');
   }
 }
 
