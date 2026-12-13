@@ -213,7 +213,7 @@ class AppTheme {
         iconTheme: IconThemeData(color: colors.textPrimary, size: 22),
         actionsIconTheme: IconThemeData(color: colors.textPrimary, size: 22),
       ),
-      // Green CTA buttons with black text (Tesla style)
+      // Orange CTA buttons with black text
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: colors.accent,

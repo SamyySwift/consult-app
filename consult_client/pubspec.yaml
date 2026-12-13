@@ -1,5 +1,5 @@
 name: consult_logistics
-description: "Carpital Consult - Automotive Logistics Customer App"
+description: "Full Speed Logistics - Automotive Logistics Customer App"
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -13,9 +13,6 @@ dependencies:
 
   # State management
   provider: ^6.1.2
-
-  # Supabase Backend
-  supabase_flutter: ^2.8.3
 
   # Navigation
   go_router: ^14.6.1
@@ -47,6 +44,16 @@ dependencies:
   video_player: ^2.14.0
   web_socket_channel: ^3.0.3
   geolocator: ^13.0.0
+  webview_flutter: ^4.14.1
+  flutter_local_notifications: ^22.3.3
+
+  # Device push over FCM. Needs android/app/google-services.json and
+  # ios/Runner/GoogleService-Info.plist from the Firebase project; without
+  # them the app still builds and runs, just with device push switched off.
+  firebase_core: ^4.1.1
+  firebase_messaging: ^16.0.3
+  sign_in_with_apple: ^8.2.0
+  google_sign_in: ^7.2.0
 
 dev_dependencies:
   flutter_test:

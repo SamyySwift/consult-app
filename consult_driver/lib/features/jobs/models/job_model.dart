@@ -66,6 +66,7 @@ class JobModel {
   final String customerId;
   final String? customerName;
   final String? customerPhone;
+  final String? customerAvatar;
   final VehicleInfo vehicle;
   final JobLocation pickup;
   final JobLocation dropoff;
@@ -90,6 +91,7 @@ class JobModel {
     required this.customerId,
     this.customerName,
     this.customerPhone,
+    this.customerAvatar,
     required this.vehicle,
     required this.pickup,
     required this.dropoff,
@@ -155,7 +157,7 @@ class JobModel {
     return fallback;
   }
 
-  factory JobModel.fromSupabaseMap(Map<String, dynamic> map) {
+  factory JobModel.fromApiMap(Map<String, dynamic> map) {
     JobStatus parseStatus(String? s) {
       switch (s) {
         case 'pending':
@@ -222,12 +224,15 @@ class JobModel {
         map['client_phone'] as String? ??
         map['recipient_phone'] as String? ??
         '+234 800 000 0000';
+    final customerAvatar = userProfile?['avatar_url'] as String? ??
+        map['client_avatar'] as String?;
 
     return JobModel(
       id: map['id']?.toString() ?? 'BK-0000',
       customerId: map['user_id']?.toString() ?? '',
       customerName: customerName,
       customerPhone: customerPhone,
+      customerAvatar: customerAvatar,
       vehicle: VehicleInfo(
         type: parseVehicleType(map['vehicle_type'] ?? map['vehicle_category']),
         make: map['vehicle_make']?.toString() ?? 'Vehicle',
@@ -283,10 +288,22 @@ class JobModel {
     }
   }
 
+  /// Not finished or cancelled; the backend's open scope returns these.
+  bool get isOpen => status != JobStatus.completed && status != JobStatus.cancelled;
+
   bool get isActive =>
       status == JobStatus.confirmed ||
       status == JobStatus.pickedUp ||
       status == JobStatus.inTransit;
+
+  /// The client should see this truck on their map.
+  ///
+  /// Wider than [isActive] on purpose. One truck carries vehicles for several
+  /// clients at once, and a job sits at [JobStatus.assigned] until the driver
+  /// gets round to accepting it — often well after they have set off. Those
+  /// clients were watching an empty map while the very truck coming for them
+  /// was already moving and reporting its position for everybody else.
+  bool get isTrackable => isActive || status == JobStatus.assigned;
 
   JobModel copyWith({JobStatus? status, DateTime? confirmedAt, DateTime? pickedUpAt, DateTime? completedAt, String? clientSignatureBase64, DateTime? clientAcknowledgedAt, String? pickupConditionDesc, List<String>? pickupConditionImages, String? pickupConditionAudio}) {
     return JobModel(
@@ -294,6 +311,7 @@ class JobModel {
       customerId: customerId,
       customerName: customerName,
       customerPhone: customerPhone,
+      customerAvatar: customerAvatar,
       vehicle: vehicle,
       pickup: pickup,
       dropoff: dropoff,

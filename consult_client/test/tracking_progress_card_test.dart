@@ -5,7 +5,7 @@ import 'package:consult_logistics/features/tracking/screens/tracking_screen.dart
 
 /// A confirmed booking whose driver was last reported [age] ago, about 5 km
 /// from the pickup.
-BookingModel bookingSeen(Duration age) => BookingModel.fromSupabaseMap({
+BookingModel bookingSeen(Duration age) => BookingModel.fromApiMap({
       'id': 'B1',
       'status': 'confirmed',
       'pickup_address': 'Jabi Lake Mall, Abuja',
@@ -47,7 +47,7 @@ void main() {
     final booking = bookingSeen(const Duration(minutes: 10));
     await pumpCard(
       tester,
-      BookingModel.fromSupabaseMap({
+      BookingModel.fromApiMap({
         'id': booking.id,
         'status': 'confirmed',
         'pickup_lat': 9.0765,

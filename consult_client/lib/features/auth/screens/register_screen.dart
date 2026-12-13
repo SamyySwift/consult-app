@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -24,6 +25,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
+  final _phoneCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   bool _obscurePass = true;
   bool _agreedToTerms = false;
@@ -32,6 +34,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   void dispose() {
     _nameCtrl.dispose();
     _emailCtrl.dispose();
+    _phoneCtrl.dispose();
     _passwordCtrl.dispose();
     super.dispose();
   }
@@ -49,13 +52,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final firstName = nameParts.isNotEmpty ? nameParts.first : '';
     final lastName = nameParts.length > 1 ? nameParts.sublist(1).join(' ') : '';
     final email = _emailCtrl.text.trim();
+    final phone = _phoneCtrl.text.trim();
 
     final auth = context.read<AuthProvider>();
     final success = await auth.register(
       firstName: firstName,
       lastName: lastName.isEmpty ? 'User' : lastName,
       email: email,
-      phone: '',
+      phone: phone,
       password: _passwordCtrl.text,
     );
 
@@ -76,6 +80,38 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
   }
 
+  Future<void> _handleAppleSignIn() async {
+    final auth = context.read<AuthProvider>();
+    final success = await auth.signInWithApple();
+    if (!mounted) return;
+    if (success) {
+      context.go(AppConstants.routeHome);
+    } else if (auth.errorMessage != null && auth.errorMessage!.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(auth.errorMessage!),
+          backgroundColor: context.colors.error,
+        ),
+      );
+    }
+  }
+
+  Future<void> _handleGoogleSignIn() async {
+    final auth = context.read<AuthProvider>();
+    final success = await auth.signInWithGoogle();
+    if (!mounted) return;
+    if (success) {
+      context.go(AppConstants.routeHome);
+    } else if (auth.errorMessage != null && auth.errorMessage!.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(auth.errorMessage!),
+          backgroundColor: context.colors.error,
+        ),
+      );
+    }
+  }
+
   static const double _pillRadius = 30;
 
   @override
@@ -83,7 +119,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return Consumer<AuthProvider>(
       builder: (context, auth, _) {
         return AuthSheetLayout(
-          sheetHeight: 0.76,
+          sheetHeight: 0.82,
           onBack: () => context.go(AppConstants.routeOnboarding),
           child: Form(
             key: _formKey,
@@ -131,7 +167,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       autofillHints: [AutofillHints.name],
                       textInputAction: TextInputAction.next,
                       borderRadius: _pillRadius,
-                      prefixIcon: Icon(Icons.person_outline_rounded),
+                      prefixIcon: Icon(CupertinoIcons.person_fill),
                     )
                     .motionAware(context, delay: 150.ms)
                     .fadeIn(duration: 400.ms)
@@ -147,9 +183,25 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       autofillHints: [AutofillHints.email],
                       textInputAction: TextInputAction.next,
                       borderRadius: _pillRadius,
-                      prefixIcon: Icon(Icons.mail_outline_rounded),
+                      prefixIcon: Icon(CupertinoIcons.envelope_fill),
                     )
                     .motionAware(context, delay: 200.ms)
+                    .fadeIn(duration: 400.ms)
+                    .slideY(begin: 0.1),
+
+                SizedBox(height: 16),
+
+                CustomTextField(
+                      hint: 'Enter Your Phone Number',
+                      controller: _phoneCtrl,
+                      validator: AppValidators.validatePhone,
+                      keyboardType: TextInputType.phone,
+                      autofillHints: [AutofillHints.telephoneNumber],
+                      textInputAction: TextInputAction.next,
+                      borderRadius: _pillRadius,
+                      prefixIcon: Icon(CupertinoIcons.phone_fill),
+                    )
+                    .motionAware(context, delay: 220.ms)
                     .fadeIn(duration: 400.ms)
                     .slideY(begin: 0.1),
 
@@ -164,12 +216,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       textInputAction: TextInputAction.done,
                       onFieldSubmitted: (_) => _submit(),
                       borderRadius: _pillRadius,
-                      prefixIcon: Icon(Icons.lock_outline_rounded),
+                      prefixIcon: Icon(CupertinoIcons.lock_fill),
                       suffixIcon: IconButton(
                         icon: Icon(
                           _obscurePass
-                              ? Icons.visibility_off_outlined
-                              : Icons.visibility_outlined,
+                              ? CupertinoIcons.eye_slash_fill
+                              : CupertinoIcons.eye_fill,
                           color: context.colors.textLight,
                         ),
                         onPressed: () =>
@@ -221,7 +273,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           ),
                           child: _agreedToTerms
                               ? Icon(
-                                  Icons.check_rounded,
+                                  CupertinoIcons.checkmark,
                                   size: 16,
                                   color: Colors.black,
                                 )
@@ -298,7 +350,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   children: [
                     _SocialButton(
                       semanticLabel: 'Sign up with Apple',
-                      onTap: () {},
+                      onTap: _handleAppleSignIn,
                       child: Icon(
                         Icons.apple_rounded,
                         color: Colors.white,
@@ -308,7 +360,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     SizedBox(width: 20),
                     _SocialButton(
                       semanticLabel: 'Sign up with Google',
-                      onTap: () {},
+                      onTap: _handleGoogleSignIn,
                       child: GoogleLogo(size: 24),
                     ),
                   ],

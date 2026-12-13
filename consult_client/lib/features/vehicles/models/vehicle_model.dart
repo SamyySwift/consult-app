@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import '../../booking/models/booking_model.dart';
 import '../../../core/widgets/status_badge.dart';
 
@@ -45,15 +46,15 @@ class VehicleRecord {
   IconData get iconData {
     switch (type) {
       case VehicleType.sedan:
-        return Icons.directions_car_rounded;
+        return CupertinoIcons.car_fill;
       case VehicleType.suv:
-        return Icons.airport_shuttle_rounded;
+        return CupertinoIcons.bus;
       case VehicleType.truck:
-        return Icons.local_shipping_rounded;
+        return CupertinoIcons.cube_box_fill;
       case VehicleType.van:
-        return Icons.directions_bus_rounded;
+        return CupertinoIcons.bus;
       case VehicleType.motorcycle:
-        return Icons.two_wheeler_rounded;
+        return CupertinoIcons.sportscourt_fill;
     }
   }
 

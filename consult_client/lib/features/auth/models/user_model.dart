@@ -50,15 +50,6 @@ class UserModel {
     'createdAt': createdAt.toIso8601String(),
   };
 
-  Map<String, dynamic> toSupabaseMap() => {
-    'id': id,
-    'first_name': firstName,
-    'last_name': lastName,
-    'email': email,
-    'phone': phone,
-    'avatar_url': avatarUrl,
-  };
-
   factory UserModel.fromJson(Map<String, dynamic> json) => UserModel(
     id: json['id'] as String? ?? '',
     firstName: (json['firstName'] ?? json['first_name'] ?? '') as String,

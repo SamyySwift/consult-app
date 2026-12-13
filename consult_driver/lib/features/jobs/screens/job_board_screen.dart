@@ -199,7 +199,7 @@ class _JobCard extends StatelessWidget {
     final isActive = variant == _JobCardVariant.active;
     final accent = job.status.color;
 
-    // Active missions get a green hairline instead of a glow.
+    // Active missions get an accent hairline instead of a glow.
     return SurfaceCard(
       radius: 26,
       borderColor: isActive
@@ -266,6 +266,39 @@ class _JobCard extends StatelessWidget {
                   label: 'Insured',
                   icon: Icons.shield_rounded,
                   color: DriverColors.accent,
+                ),
+            ],
+          ),
+
+          // ── Client details with profile picture ──
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              _ClientAvatar(
+                avatarUrl: job.customerAvatar,
+                name: job.customerName ?? 'Client',
+                size: 28,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  job.customerName ?? 'Client',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white.withValues(alpha: 0.85),
+                  ),
+                ),
+              ),
+              if (job.customerPhone != null && job.customerPhone!.isNotEmpty)
+                Text(
+                  job.customerPhone!,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.white.withValues(alpha: 0.45),
+                  ),
                 ),
             ],
           ),
@@ -439,3 +472,60 @@ class _EmptyState extends StatelessWidget {
     ).entrance(context, slide: 0);
   }
 }
+
+class _ClientAvatar extends StatelessWidget {
+  final String? avatarUrl;
+  final String name;
+  final double size;
+
+  const _ClientAvatar({
+    required this.avatarUrl,
+    required this.name,
+    this.size = 28,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final initial = name.isNotEmpty ? name.substring(0, 1).toUpperCase() : 'C';
+
+    if (avatarUrl != null && avatarUrl!.trim().isNotEmpty) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(size / 2),
+        child: Image.network(
+          avatarUrl!,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) => _initialsWidget(initial),
+        ),
+      );
+    }
+
+    return _initialsWidget(initial);
+  }
+
+  Widget _initialsWidget(String initial) {
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: DriverColors.accent.withValues(alpha: 0.15),
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: DriverColors.accent.withValues(alpha: 0.3),
+          width: 1,
+        ),
+      ),
+      child: Text(
+        initial,
+        style: TextStyle(
+          color: DriverColors.accentLight,
+          fontWeight: FontWeight.bold,
+          fontSize: size * 0.44,
+        ),
+      ),
+    );
+  }
+}
+

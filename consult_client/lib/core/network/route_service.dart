@@ -46,7 +46,14 @@ class RoadRoute {
   }
 
   /// Road distance left from the point at [index] to the end, in metres.
-  double remainingFromM(int index) => _cumulativeM.last - _cumulativeM[index];
+  ///
+  /// [index] is clamped: an index from a route that has since been replaced
+  /// would otherwise throw out of the tracking screen's build.
+  double remainingFromM(int index) {
+    if (_cumulativeM.isEmpty) return 0;
+    final i = index.clamp(0, _cumulativeM.length - 1);
+    return _cumulativeM.last - _cumulativeM[i];
+  }
 }
 
 /// Fetches road routes from the backend (which proxies and caches Mapbox

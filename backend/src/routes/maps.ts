@@ -1,14 +1,10 @@
 import { Router, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
+import { googleError, googleKey, lookupPlace, searchPlaces } from '../services/places';
+import { GUEST_JWT_SECRET } from './auth';
 
 export const mapsRouter = Router();
 const JWT_SECRET = process.env.JWT_SECRET || 'carpital_consult_super_secret_jwt_key_2026';
-
-// Server-only Google key, restricted to Routes API, Places API (New) and
-// Geocoding API. The apps never see it.
-function googleKey(): string | undefined {
-  return process.env.GOOGLE_MAPS_SERVER_KEY || undefined;
-}
 
 interface RoadRoute {
   coordinates: [number, number][]; // [lat, lng]
@@ -51,11 +47,26 @@ function parsePoint(value: unknown): [number, number] | null {
   return [lat, lng];
 }
 
+/**
+ * A signed-in user, or someone browsing without an account.
+ *
+ * Address search, the map picker and routing are what pricing a move needs,
+ * and that has to work before anyone registers. A guest token is accepted
+ * here and nowhere else: it is signed with a different secret and carries no
+ * user id, so it cannot read or write anybody's data.
+ */
 function isAuthenticated(req: Request): boolean {
   const authHeader = req.headers.authorization;
   if (!authHeader?.startsWith('Bearer ')) return false;
+  const token = authHeader.split(' ')[1];
   try {
-    jwt.verify(authHeader.split(' ')[1], JWT_SECRET);
+    jwt.verify(token, JWT_SECRET);
+    return true;
+  } catch (_) {
+    // Not a user token - it may still be a browsing token.
+  }
+  try {
+    jwt.verify(token, GUEST_JWT_SECRET);
     return true;
   } catch (_) {
     return false;
@@ -87,11 +98,6 @@ function decodePolyline(encoded: string): [number, number][] {
     points.push([lat / 1e5, lng / 1e5]);
   }
   return points;
-}
-
-/** Google errors come back as { error: { message } }; log without the key. */
-function googleError(body: any): string {
-  return body?.error?.message ?? body?.error_message ?? body?.status ?? 'unknown error';
 }
 
 // -------------------------------------------------------------
@@ -176,57 +182,15 @@ mapsRouter.get('/autocomplete', async (req: Request, res: Response): Promise<voi
     return;
   }
 
-  const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  const q = typeof req.query.q === 'string' ? req.query.q : '';
   const session = typeof req.query.session === 'string' ? req.query.session : undefined;
-  if (q.length < 2) {
-    res.json([]);
+
+  const result = await searchPlaces(q, session);
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.error });
     return;
   }
-
-  const apiKey = googleKey();
-  if (!apiKey) {
-    res.status(503).json({ error: 'Address search not configured' });
-    return;
-  }
-
-  try {
-    const googleRes = await fetch('https://places.googleapis.com/v1/places:autocomplete', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Goog-Api-Key': apiKey,
-        'X-Goog-FieldMask':
-          'suggestions.placePrediction.placeId,suggestions.placePrediction.structuredFormat',
-      },
-      body: JSON.stringify({
-        input: q,
-        includedRegionCodes: ['ng'],
-        languageCode: 'en',
-        ...(session ? { sessionToken: session } : {}),
-      }),
-    });
-    const body: any = await googleRes.json();
-
-    if (!googleRes.ok) {
-      console.error('Google autocomplete failed:', googleRes.status, googleError(body));
-      res.status(502).json({ error: 'Address search failed' });
-      return;
-    }
-
-    const suggestions = (body?.suggestions ?? [])
-      .map((s: any) => s.placePrediction)
-      .filter((p: any) => p?.placeId && p?.structuredFormat?.mainText?.text)
-      .map((p: any) => ({
-        placeId: p.placeId,
-        name: p.structuredFormat.mainText.text,
-        details: p.structuredFormat.secondaryText?.text ?? null,
-      }));
-
-    res.json(suggestions);
-  } catch (err: any) {
-    console.error('Error in address search:', err);
-    res.status(502).json({ error: 'Address search failed: ' + err.message });
-  }
+  res.json(result.value);
 });
 
 // -------------------------------------------------------------
@@ -238,50 +202,14 @@ mapsRouter.get('/place/:id', async (req: Request, res: Response): Promise<void> 
     return;
   }
 
-  const placeId = req.params.id;
-  if (!/^[\w-]+$/.test(placeId)) {
-    res.status(400).json({ error: 'Invalid place id' });
+  const session = typeof req.query.session === 'string' ? req.query.session : undefined;
+
+  const result = await lookupPlace(req.params.id, session);
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.error });
     return;
   }
-
-  const apiKey = googleKey();
-  if (!apiKey) {
-    res.status(503).json({ error: 'Address search not configured' });
-    return;
-  }
-
-  try {
-    const params = new URLSearchParams({ languageCode: 'en' });
-    if (typeof req.query.session === 'string') params.set('sessionToken', req.query.session);
-
-    const googleRes = await fetch(
-      `https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}?${params}`,
-      {
-        headers: {
-          'X-Goog-Api-Key': apiKey,
-          // Essentials fields only; the app already has the place's name from the suggestion
-          'X-Goog-FieldMask': 'id,formattedAddress,location',
-        },
-      }
-    );
-    const body: any = await googleRes.json();
-
-    if (!googleRes.ok || !body?.location) {
-      console.error('Google place details failed:', googleRes.status, googleError(body));
-      res.status(502).json({ error: 'Could not load that place' });
-      return;
-    }
-
-    res.json({
-      placeId: body.id ?? placeId,
-      address: body.formattedAddress ?? null,
-      lat: body.location.latitude,
-      lng: body.location.longitude,
-    });
-  } catch (err: any) {
-    console.error('Error loading place:', err);
-    res.status(502).json({ error: 'Could not load that place: ' + err.message });
-  }
+  res.json(result.value);
 });
 
 // -------------------------------------------------------------

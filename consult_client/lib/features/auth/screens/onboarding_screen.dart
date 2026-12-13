@@ -5,8 +5,11 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:video_player/video_player.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/tap_target.dart';
 import '../../../core/widgets/slide_action_button.dart';
+import 'package:provider/provider.dart';
+import '../providers/auth_provider.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -38,23 +41,25 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     ];
 
     for (final src in sources) {
+      VideoPlayerController? candidate;
       try {
         if (src.startsWith('http') || kIsWeb) {
-          _videoController = VideoPlayerController.networkUrl(
+          candidate = VideoPlayerController.networkUrl(
             Uri.parse(src),
             videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
           );
         } else {
-          _videoController = VideoPlayerController.asset(
+          candidate = VideoPlayerController.asset(
             src,
             videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
           );
         }
 
-        await _videoController.initialize();
-        await _videoController.setLooping(true);
-        await _videoController.setVolume(0.0); // Completely silent
-        await _videoController.play();
+        await candidate.initialize();
+        await candidate.setLooping(true);
+        await candidate.setVolume(0.0); // Completely silent
+        await candidate.play();
+        _videoController = candidate;
 
         if (mounted) {
           setState(() {
@@ -63,6 +68,9 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         }
         return;
       } catch (e) {
+        // A controller that failed to initialise still holds a native player,
+        // so each skipped source would otherwise leak one for the whole session.
+        await candidate?.dispose();
         debugPrint('Video source ($src) initialization note: $e');
       }
     }
@@ -172,7 +180,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // Monumental Editorial Headline
-                    _buildHeadline(),
+                    _buildHeadline(context),
                     const SizedBox(height: 12),
 
                     // Supporting Subtitle
@@ -193,6 +201,11 @@ class _OnboardingScreenState extends State<OnboardingScreen>
 
                     // Secondary Sign-In Link
                     _buildSignInLink(context),
+                    const SizedBox(height: 14),
+
+                    // Browsing services and pricing a move are not account
+                    // based, so they must be reachable without registering.
+                    _buildBrowseLink(context),
                   ],
                 ),
               ),
@@ -203,7 +216,28 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     );
   }
 
-  Widget _buildHeadline() {
+  Widget _buildBrowseLink(BuildContext context) {
+    return Center(
+      child: TapTarget(
+        onTap: () async {
+          await context.read<AuthProvider>().continueAsGuest();
+          if (context.mounted) context.go(AppConstants.routeHome);
+        },
+        child: Text(
+          'Browse without an account',
+          style: GoogleFonts.plusJakartaSans(
+            color: Colors.white.withValues(alpha: 0.75),
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            decoration: TextDecoration.underline,
+            decorationColor: Colors.white.withValues(alpha: 0.35),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeadline(BuildContext context) {
     return Text.rich(
       TextSpan(
         text: 'Relocate Your Vehicle\nWith ',
@@ -219,8 +253,12 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             alignment: PlaceholderAlignment.baseline,
             baseline: TextBaseline.alphabetic,
             child: ShaderMask(
-              shaderCallback: (bounds) => const LinearGradient(
-                colors: [Color(0xFF00E676), Color(0xFF69F0AE), Colors.white],
+              shaderCallback: (bounds) => LinearGradient(
+                colors: [
+                  context.colors.accent,
+                  context.colors.accentLight,
+                  Colors.white,
+                ],
               ).createShader(bounds),
               child: Text(
                 'Absolute Precision.',

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../../core/constants/app_constants.dart';
@@ -36,7 +37,7 @@ class NotificationItemCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(24),
         ),
         child: const Icon(
-          Icons.delete_outline_rounded,
+          CupertinoIcons.trash_fill,
           color: Colors.white,
           size: 24,
         ),
@@ -201,7 +202,7 @@ class NotificationItemCard extends StatelessWidget {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
-                                  Icons.location_searching_rounded,
+                                  CupertinoIcons.location_fill,
                                   size: 14,
                                   color: colors.accent,
                                 ),
@@ -216,7 +217,7 @@ class NotificationItemCard extends StatelessWidget {
                                 ),
                                 const SizedBox(width: 4),
                                 Icon(
-                                  Icons.chevron_right_rounded,
+                                  CupertinoIcons.chevron_right,
                                   size: 16,
                                   color: colors.accent,
                                 ),

@@ -1,6 +1,6 @@
 import 'dart:async';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -39,6 +39,13 @@ class _TrackingScreenState extends State<TrackingScreen> {
     _selectedId = widget.bookingId;
   }
 
+  /// A booking can be followed once a driver is attached to it and the job
+  /// has been accepted - which covers the driver's run out to the pickup as
+  /// well as the journey itself.
+  static bool _canTrack(BookingModel b) =>
+      b.driverName != null &&
+      (b.status.isTrackable || b.status == BookingStatusEnum.confirmed);
+
   @override
   void didUpdateWidget(covariant TrackingScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -52,23 +59,34 @@ class _TrackingScreenState extends State<TrackingScreen> {
     return Consumer<BookingProvider>(
       builder: (context, prov, _) {
         final active = prov.activeBookings;
+        // Trackable from the moment a driver is on the job, not from pickup:
+        // the driver app broadcasts its position as soon as the job is
+        // assigned, so the run out to the client is followable too. Until a
+        // driver is attached there is no position being reported at all and
+        // the map would show nothing but the two addresses.
+        final trackable = active.where(_canTrack).toList();
         final selected =
-            active.where((b) => b.id == _selectedId).firstOrNull ??
-            (active.isNotEmpty ? active.first : null);
+            trackable.where((b) => b.id == _selectedId).firstOrNull ??
+            (trackable.isNotEmpty ? trackable.first : null);
 
         return Scaffold(
           backgroundColor: Colors.black,
           body: Stack(
             children: [
-              const Positioned.fill(child: AuroraBackground()),
-              selected == null
-                  ? _EmptyTracking()
-                  : _TrackingContent(
-                      booking: selected,
-                      activeBookings: active,
-                      onSelectBooking: (b) =>
-                          setState(() => _selectedId = b.id),
-                    ),
+              // Only behind the states that show it. Under the map it was a
+              // full-screen layer painted every frame and never seen, which
+              // over a platform view is not free.
+              if (selected == null) const Positioned.fill(child: AuroraBackground()),
+              if (selected != null)
+                _TrackingContent(
+                  booking: selected,
+                  activeBookings: trackable,
+                  onSelectBooking: (b) => setState(() => _selectedId = b.id),
+                )
+              else if (active.isNotEmpty)
+                _TrackingUnavailable(awaiting: active)
+              else
+                _EmptyTracking(),
             ],
           ),
         );
@@ -92,7 +110,8 @@ class _TrackingContent extends StatefulWidget {
   State<_TrackingContent> createState() => _TrackingContentState();
 }
 
-class _TrackingContentState extends State<_TrackingContent> {
+class _TrackingContentState extends State<_TrackingContent>
+    with SingleTickerProviderStateMixin {
   static const _sheetMax = 0.88;
 
   GoogleMapController? _mapController;
@@ -120,6 +139,47 @@ class _TrackingContentState extends State<_TrackingContent> {
 
   RoadRoute? _route;
 
+  // ── Smoothing ──────────────────────────────────────────────────────────
+  // Positions arrive in discrete jumps - the driver app posts one every few
+  // metres, and at most every 15s. Drawn as they arrive the marker teleports.
+  // These glide it from the last position to the new one over roughly the gap
+  // between them, which is what makes the driver's own navigation view look
+  // continuous. Nothing here invents movement: the marker only ever travels
+  // between two positions the driver actually reported.
+  late final AnimationController _glide = AnimationController(vsync: this)
+    ..addListener(_onGlideTick);
+  LatLng? _glideFrom;
+  LatLng? _glideTo;
+  double? _glideHeadingFrom;
+  double? _glideHeadingTo;
+  DateTime? _lastFixAt;
+
+  /// Where the driver marker is drawn right now: part-way between the last
+  /// two reported positions while gliding, and exactly on the latest one
+  /// otherwise.
+  LatLng? get _driverShown {
+    final from = _glideFrom;
+    final to = _glideTo;
+    if (from == null || to == null) return _driver;
+    final t = _glide.value;
+    return LatLng(
+      from.latitude + (to.latitude - from.latitude) * t,
+      from.longitude + (to.longitude - from.longitude) * t,
+    );
+  }
+
+  /// Heading to draw, eased across the same window so the arrow turns rather
+  /// than snapping. Takes the short way round the compass.
+  double? get _headingShown {
+    final from = _glideHeadingFrom;
+    final to = _glideHeadingTo ?? _booking.driverHeading;
+    if (to == null) return null;
+    if (from == null) return to;
+    var delta = (to - from) % 360;
+    if (delta > 180) delta -= 360;
+    return (from + delta * _glide.value) % 360;
+  }
+
   BookingModel get _booking => widget.booking;
   LatLng get _pickup => LatLng(_booking.pickup.lat, _booking.pickup.lng);
   LatLng get _dropoff => LatLng(_booking.dropoff.lat, _booking.dropoff.lng);
@@ -145,6 +205,7 @@ class _TrackingContentState extends State<_TrackingContent> {
 
   @override
   void dispose() {
+    _glide.dispose();
     _sheetExtent.dispose();
     super.dispose();
   }
@@ -170,7 +231,7 @@ class _TrackingContentState extends State<_TrackingContent> {
         color: const Color(0xFF1A1C1B),
         borderColor: Colors.white.withValues(alpha: 0.35),
         borderWidth: 1.5,
-        icon: Icons.location_on_rounded,
+        icon: CupertinoIcons.placemark_fill,
         iconSize: 20,
         glow: Colors.black.withValues(alpha: 0.5),
         glowBlur: 8,
@@ -181,7 +242,7 @@ class _TrackingContentState extends State<_TrackingContent> {
         gradient: context.colors.accentGradient,
         borderColor: Colors.black,
         borderWidth: 2,
-        icon: Icons.local_shipping_rounded,
+        icon: CupertinoIcons.cube_box_fill,
         iconColor: Colors.black,
         iconSize: 22,
         glow: accent.withValues(alpha: 0.6),
@@ -193,7 +254,7 @@ class _TrackingContentState extends State<_TrackingContent> {
         gradient: context.colors.accentGradient,
         borderColor: Colors.black,
         borderWidth: 2,
-        icon: Icons.navigation_rounded,
+        icon: CupertinoIcons.location_north_fill,
         iconColor: Colors.black,
         iconSize: 24,
         glow: accent.withValues(alpha: 0.6),
@@ -227,9 +288,47 @@ class _TrackingContentState extends State<_TrackingContent> {
     final moved =
         oldWidget.booking.driverLat != widget.booking.driverLat ||
         oldWidget.booking.driverLng != widget.booking.driverLng;
-    if (moved && driver != null && _follow) {
-      _mapController?.animateCamera(CameraUpdate.newLatLng(driver));
+    if (moved && driver != null) {
+      final before = (oldWidget.booking.driverLat != null &&
+              oldWidget.booking.driverLng != null)
+          ? LatLng(oldWidget.booking.driverLat!, oldWidget.booking.driverLng!)
+          : null;
+      _glideTo_(driver, before);
     }
+  }
+
+  /// Drives the marker, and the camera with it, between position reports.
+  void _onGlideTick() {
+    if (!mounted) return;
+    setState(() {});
+    // moveCamera, not animateCamera: the glide is already the animation, and
+    // starting a camera animation per frame fights the one before it, which
+    // is what made the map stutter.
+    if (_follow && _didInitialFit) {
+      final at = _driverShown;
+      if (at != null) _mapController?.moveCamera(CameraUpdate.newLatLng(at));
+    }
+  }
+
+  /// Begins a glide to a newly reported position, over the time the previous
+  /// gap took, so the marker's pace matches how often fixes actually arrive.
+  void _glideTo_(LatLng to, LatLng? from) {
+    final now = DateTime.now();
+    final gap = _lastFixAt == null ? null : now.difference(_lastFixAt!);
+    _lastFixAt = now;
+
+    // Clamped: a long gap would crawl, and a burst of fixes would blur.
+    final span = Duration(
+      milliseconds: (gap?.inMilliseconds ?? 1500).clamp(600, 4000),
+    );
+
+    _glideFrom = from ?? _driverShown ?? to;
+    _glideTo = to;
+    _glideHeadingFrom = _headingShown;
+    _glideHeadingTo = _booking.driverHeading;
+    _glide
+      ..duration = span
+      ..forward(from: 0);
   }
 
   Future<void> _loadRoute() async {
@@ -252,16 +351,44 @@ class _TrackingContentState extends State<_TrackingContent> {
     return EdgeInsets.fromLTRB(0, top, 0, bottom);
   }
 
+  /// Set while a fit is already scheduled, so several calls in the same frame
+  /// (map created, then the route arriving) produce one camera move instead of
+  /// one each. Before pickup both fire together, and each one re-laid out the
+  /// map platform view.
+  bool _fitScheduled = false;
+
+  /// Set once the opening fit has finished - see where it is assigned.
+  bool _didInitialFit = false;
+
   void _fitAll() {
-    if (_mapController == null) return;
-    setState(() => _mapPadding = _visibleArea());
+    if (_mapController == null || _fitScheduled) return;
+    _fitScheduled = true;
+
+    final padding = _visibleArea();
+    if (padding != _mapPadding) setState(() => _mapPadding = padding);
+
     // After the rebuild, so the new padding reaches the map before the fit
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      _fitScheduled = false;
       final controller = _mapController;
       if (!mounted || controller == null) return;
+
+      // Fitting bounds into a viewport the padding has left with no room
+      // makes the iOS SDK search for a zoom that cannot exist. Skip instead.
+      final size = MediaQuery.sizeOf(context);
+      if (size.height - padding.top - padding.bottom < 80) return;
+
       final driver = _driver;
       // The extra edge keeps the route clear of the controls above the sheet
-      fitPoints(controller, [_pickup, _dropoff, ?driver, ...?_route?.points], edge: 56);
+      await fitPoints(
+        controller,
+        [_pickup, _dropoff, ?driver, ...?_route?.points],
+        edge: 56,
+      );
+      // Only now may the camera start chasing the driver. Following during
+      // the opening fit meant two camera moves running at once and the map
+      // visibly jerking between them.
+      _didInitialFit = true;
     });
   }
 
@@ -403,8 +530,8 @@ class _TrackingContentState extends State<_TrackingContent> {
                             children: [
                               GlassIconButton(
                                 icon: _follow
-                                    ? Icons.navigation_rounded
-                                    : Icons.navigation_outlined,
+                                    ? CupertinoIcons.location_north_fill
+                                    : CupertinoIcons.location_north_fill,
                                 iconColor: _follow
                                     ? context.colors.accent
                                     : Colors.white,
@@ -413,7 +540,7 @@ class _TrackingContentState extends State<_TrackingContent> {
                               ),
                               SizedBox(height: 10),
                               GlassIconButton(
-                                icon: Icons.zoom_out_map_rounded,
+                                icon: CupertinoIcons.arrow_up_left_arrow_down_right,
                                 semanticLabel: 'Show whole route',
                                 onTap: _showWholeRoute,
                               ),
@@ -469,27 +596,12 @@ class _TrackingContentState extends State<_TrackingContent> {
 
   Set<Polyline> _polylines(int? routeIndex) {
     final accent = context.colors.accent;
-    final driver = _driver;
     final route = _route;
-    final dashed = [PatternItem.dash(10), PatternItem.gap(8)];
 
-    if (route == null) {
-      // No road route yet (or routing unavailable): straight dashed legs.
-      return {
-        Polyline(
-          polylineId: const PolylineId('straight'),
-          points: [
-            if (!_afterPickup) ?driver,
-            _pickup,
-            if (_afterPickup) ?driver,
-            _dropoff,
-          ],
-          color: accent.withValues(alpha: 0.8),
-          width: 3,
-          patterns: dashed,
-        ),
-      };
-    }
+    // No road route: draw nothing. A straight line between two points is not
+    // a route - it crosses whatever is in the way and reads as though the
+    // vehicle is travelling it. Only real road geometry is ever drawn.
+    if (route == null) return {};
 
     // Split at the driver once they're on the pickup → drop-off leg, so the
     // stretch already driven reads as done.
@@ -519,22 +631,15 @@ class _TrackingContentState extends State<_TrackingContent> {
         width: 4,
         zIndex: 2,
       ),
-      if (!_afterPickup && driver != null)
-        Polyline(
-          polylineId: const PolylineId('to-pickup'),
-          points: [driver, _pickup],
-          color: Colors.white.withValues(alpha: 0.7),
-          width: 3,
-          patterns: dashed,
-          zIndex: 3,
-        ),
     };
   }
 
   Set<Marker> _markers() {
-    final driver = _driver;
+    // The glided position, so the marker slides between reports instead of
+    // jumping from one to the next.
+    final driver = _driverShown;
     // Heading is only sent while the driver is moving; parked shows the truck
-    final heading = _booking.driverHeading;
+    final heading = _headingShown;
     final showArrow = heading != null && _driverArrowIcon != null;
     return {
       if (_pickupIcon != null)
@@ -595,7 +700,7 @@ class _TrackingContentState extends State<_TrackingContent> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
-                    Icons.directions_car_rounded,
+                    CupertinoIcons.car_fill,
                     size: 15,
                     color: isSelected
                         ? context.colors.accentLight
@@ -643,7 +748,7 @@ class _TrackingContentState extends State<_TrackingContent> {
           Row(
             children: [
               IconTile(
-                icon: Icons.directions_car_rounded,
+                icon: CupertinoIcons.car_fill,
                 iconSize: 21,
                 radius: 15,
               ),
@@ -683,7 +788,7 @@ class _TrackingContentState extends State<_TrackingContent> {
             SizedBox(height: 16),
             Row(
               children: [
-                IconTile(icon: Icons.person_rounded, iconSize: 22, radius: 22),
+                IconTile(icon: CupertinoIcons.person_fill, iconSize: 22, radius: 22),
                 SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -707,13 +812,17 @@ class _TrackingContentState extends State<_TrackingContent> {
                     ],
                   ),
                 ),
-                if (booking.driverPhone != null)
-                  GlassIconButton(
-                    icon: Icons.phone_rounded,
-                    iconColor: context.colors.accent,
-                    semanticLabel: 'Call driver',
-                    onTap: () => _callDriver(context, booking.driverPhone!),
+                // Calls reach dispatch, never the driver: a client ringing
+                // the driver mid-journey takes their attention off the road.
+                GlassIconButton(
+                  icon: CupertinoIcons.phone_fill,
+                  iconColor: context.colors.accent,
+                  semanticLabel: 'Call support about this trip',
+                  onTap: () => _callSupport(
+                    context,
+                    booking.dispatchPhone ?? AppConstants.supportPhone1,
                   ),
+                ),
               ],
             ),
           ],
@@ -733,14 +842,17 @@ class _DetailsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const radius = BorderRadius.vertical(top: Radius.circular(32));
+    // Deliberately not a BackdropFilter. This sheet covers a third of a
+    // GoogleMap platform view, and blurring over one forces the engine to
+    // read the native surface back every frame, which stalls the app. The
+    // fill was already 90% opaque, so the blur was barely visible anyway;
+    // it is now opaque enough not to need one.
     return ClipRRect(
       borderRadius: radius,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-        child: DecoratedBox(
+      child: DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: radius,
-            color: const Color(0xE60D0E0E),
+            color: const Color(0xF50D0E0E),
             border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
           ),
           child: ListView(
@@ -768,12 +880,13 @@ class _DetailsSheet extends StatelessWidget {
             ],
           ),
         ),
-      ),
     );
   }
 }
 
-Future<void> _callDriver(BuildContext context, String phone) async {
+/// Dials dispatch about a trip in progress. Clients are never given the
+/// driver's own number, so this is always the support line.
+Future<void> _callSupport(BuildContext context, String phone) async {
   final uri = Uri(
     scheme: 'tel',
     path: phone.replaceAll(RegExp(r'[^0-9+]'), ''),
@@ -911,6 +1024,9 @@ class _LiveProgressCardState extends State<LiveProgressCard> {
   }
 
   String _formatEta(double hours) {
+    // .round() throws on NaN and infinity rather than returning a number, and
+    // an exception here would fail the whole tracking screen's build.
+    if (!hours.isFinite) return 'a short while';
     final minutes = (hours * 60).round();
     if (minutes < 60) return '${minutes.clamp(1, 59)} min';
     final h = minutes ~/ 60;
@@ -927,7 +1043,7 @@ class _LiveProgressCardState extends State<LiveProgressCard> {
     if (lat == null || lng == null) {
       return _card(
         context,
-        icon: Icons.gps_not_fixed_rounded,
+        icon: CupertinoIcons.location_fill,
         highlighted: false,
         title: 'Waiting for the driver\'s location',
         subtitle: 'The map will update live once your driver starts moving.',
@@ -943,12 +1059,19 @@ class _LiveProgressCardState extends State<LiveProgressCard> {
     final route = widget.route;
     final routeIndex = widget.routeIndex;
     final onRoute = !headingToPickup && route != null && routeIndex != null;
-    final roadKm = onRoute
+    // A route can come back with a zero or missing distance, and dividing by
+    // it yields infinity or NaN. Those reach .round() further down, which
+    // throws rather than returning a number, so fall back to the straight-line
+    // estimate whenever the road figures aren't usable.
+    final usableRoute = onRoute && route.distanceM > 0 && route.distanceM.isFinite;
+    final rawRoadKm = usableRoute
         ? route.remainingFromM(routeIndex) / 1000
         : km * _roadFactor;
-    final hours = onRoute
+    final roadKm = rawRoadKm.isFinite ? rawRoadKm : km * _roadFactor;
+    final rawHours = usableRoute
         ? route.durationS * (roadKm * 1000 / route.distanceM) / 3600
         : roadKm / _avgSpeedKmh;
+    final hours = rawHours.isFinite ? rawHours : roadKm / _avgSpeedKmh;
 
     final at = booking.driverLocationAt;
     final age = at == null ? null : DateTime.now().difference(at);
@@ -958,7 +1081,11 @@ class _LiveProgressCardState extends State<LiveProgressCard> {
     // traffic; use it while their position is fresh
     final navEtaS = live ? booking.driverEtaS : null;
     final navRemainingM = live ? booking.driverRemainingM : null;
-    final roughDistance = roadKm < 10 ? roadKm.toStringAsFixed(1) : roadKm.round().toString();
+    final roughDistance = !roadKm.isFinite
+        ? '—'
+        : roadKm < 10
+        ? roadKm.toStringAsFixed(1)
+        : roadKm.round().toString();
 
     final String title;
     final String subtitle;
@@ -986,7 +1113,7 @@ class _LiveProgressCardState extends State<LiveProgressCard> {
 
     return _card(
       context,
-      icon: stale ? Icons.history_rounded : Icons.route_rounded,
+      icon: stale ? CupertinoIcons.clock_fill : CupertinoIcons.map_fill,
       highlighted: !stale,
       title: title,
       subtitle: subtitle,
@@ -1054,31 +1181,31 @@ class _StatusTimeline extends StatelessWidget {
   static const _steps = [
     _TimelineStep(
       BookingStatusEnum.confirmed,
-      Icons.event_available_rounded,
+      CupertinoIcons.calendar,
       'Booking Confirmed',
       'Your booking has been received',
     ),
     _TimelineStep(
       BookingStatusEnum.pickedUp,
-      Icons.key_rounded,
+      CupertinoIcons.lock_open_fill,
       'Vehicle Picked Up',
       'Driver has collected your vehicle',
     ),
     _TimelineStep(
       BookingStatusEnum.inTransit,
-      Icons.local_shipping_rounded,
+      CupertinoIcons.cube_box_fill,
       'In Transit',
       'Your vehicle is on its way',
     ),
     _TimelineStep(
       BookingStatusEnum.outForDelivery,
-      Icons.near_me_rounded,
+      CupertinoIcons.location_north_fill,
       'Out for Delivery',
       'Almost there!',
     ),
     _TimelineStep(
       BookingStatusEnum.delivered,
-      Icons.verified_rounded,
+      CupertinoIcons.checkmark_seal_fill,
       'Delivered',
       'Your vehicle has been delivered safely',
     ),
@@ -1260,7 +1387,7 @@ class _NextUpRow extends StatelessWidget {
               child: Row(
                 children: [
                   Icon(
-                    Icons.timer_outlined,
+                    CupertinoIcons.timer_fill,
                     size: 18,
                     color: Colors.white.withValues(alpha: 0.5),
                   ),
@@ -1346,6 +1473,101 @@ class _RailPainter extends CustomPainter {
       old.dashed != dashed || old.color != color;
 }
 
+/// Shown when the client has bookings on the go but none of them can be
+/// followed yet, because no driver has confirmed a pickup. Naming the booking
+/// and its current status matters here: without it the screen reads as though
+/// tracking is broken rather than simply not started.
+class _TrackingUnavailable extends StatelessWidget {
+  final List<BookingModel> awaiting;
+
+  const _TrackingUnavailable({required this.awaiting});
+
+  @override
+  Widget build(BuildContext context) {
+    final one = awaiting.length == 1 ? awaiting.first : null;
+
+    return Column(
+      children: [
+        GlassPageHeader(title: 'Track Vehicle'),
+        Expanded(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(
+                24,
+                0,
+                24,
+                MediaQuery.paddingOf(context).bottom + 24,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  GlassEmptyState(
+                    icon: CupertinoIcons.location_slash_fill,
+                    title: 'Tracking Unavailable',
+                    subtitle: one != null
+                        ? 'Live tracking opens as soon as a driver accepts your '
+                              'booking. You will then see them on the map on '
+                              'their way to you.'
+                        : 'Live tracking opens for each booking as soon as a '
+                              'driver accepts it.',
+                    action: GlassPillButton(
+                      icon: CupertinoIcons.square_list_fill,
+                      label: 'View Bookings',
+                      onTap: () => context.go(AppConstants.routeBookings),
+                    ),
+                  ),
+                  SizedBox(height: 18),
+                  // What they are waiting on, so the screen answers "which
+                  // booking?" and "how far along is it?" without a tap.
+                  for (final b in awaiting) ...[
+                    SurfaceCard(
+                      padding: EdgeInsets.all(16),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  b.vehicle.displayName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                SizedBox(height: 4),
+                                Text(
+                                  b.dropoff.address,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: Colors.white.withValues(alpha: 0.55),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          SizedBox(width: 12),
+                          StatusBadge(status: b.status, compact: true),
+                        ],
+                      ),
+                    ),
+                    SizedBox(height: 10),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _EmptyTracking extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -1362,11 +1584,11 @@ class _EmptyTracking extends StatelessWidget {
                 MediaQuery.paddingOf(context).bottom,
               ),
               child: GlassEmptyState(
-                icon: Icons.my_location_rounded,
+                icon: CupertinoIcons.location_fill,
                 title: 'No Active Shipments',
                 subtitle: 'Book a transport to start tracking',
                 action: GlassPillButton(
-                  icon: Icons.add_rounded,
+                  icon: CupertinoIcons.plus,
                   label: 'New Booking',
                   onTap: () => context.push(AppConstants.routeBookingNew),
                 ),

@@ -13,8 +13,9 @@ plugins {
 }
 
 android {
-    namespace = "com.automove.automove_driver"
-    compileSdk = flutter.compileSdkVersion
+    namespace = "com.fullspeedlogisticsng.driver"
+    // androidx lifecycle and the Google Navigation SDK need compileSdk 36+
+    compileSdk = maxOf(36, flutter.compileSdkVersion)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -26,7 +27,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.automove.automove_driver"
+        applicationId = "com.fullspeedlogisticsng.driver"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         // The Google Navigation SDK needs API 24+
@@ -58,5 +59,5 @@ flutter {
 }
 
 dependencies {
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.0.4")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
 }

@@ -20,12 +20,17 @@ class BookingProvider extends ChangeNotifier {
   String? _errorMessage;
   Timer? _pollingTimer;
 
+  // Booking created for the current checkout but not yet paid for. Kept so a
+  // failed or abandoned payment is retried on the same booking, not a new one.
+  BookingModel? _pendingBooking;
+
   BookingDraft get draft => _draft;
   List<BookingModel> get bookings => List.unmodifiable(_bookings);
   int get currentStep => _currentStep;
   bool get isLoading => _isLoading;
   bool get isSubmitting => _isSubmitting;
   String? get errorMessage => _errorMessage;
+  BookingModel? get pendingBooking => _pendingBooking;
 
   List<BookingModel> get activeBookings => _bookings
       .where((b) =>
@@ -81,6 +86,16 @@ class BookingProvider extends ChangeNotifier {
 
   /// Fetch bookings from Railway API
   Future<void> fetchBookings({String? userId, bool silent = false}) async {
+    // Nobody signed in: there are no bookings to fetch, and asking anyway
+    // just earns a 401 every 30 seconds while a guest browses.
+    final token = ApiClient.instance.token;
+    if (token == null || token.isEmpty || ApiClient.instance.isGuestToken) {
+      _bookings = [];
+      _isLoading = false;
+      if (!silent) notifyListeners();
+      return;
+    }
+
     if (!silent) {
       _isLoading = true;
       _errorMessage = null;
@@ -94,7 +109,7 @@ class BookingProvider extends ChangeNotifier {
       if (res.isSuccess && res.data != null) {
         final List<dynamic> data = res.data as List<dynamic>;
         _bookings = data
-            .map((json) => BookingModel.fromSupabaseMap(json as Map<String, dynamic>))
+            .map((json) => BookingModel.fromApiMap(json as Map<String, dynamic>))
             .toList();
 
         TrackingSocket.instance
@@ -130,6 +145,8 @@ class BookingProvider extends ChangeNotifier {
 
   void previousStep() {
     if (_currentStep > 0) {
+      // Editing after the booking was created would leave it out of sync
+      _discardPendingBooking();
       _currentStep--;
       notifyListeners();
     }
@@ -211,28 +228,56 @@ class BookingProvider extends ChangeNotifier {
     }
   }
 
-  /// Submit the booking draft to Railway API
-  Future<BookingModel?> submitBooking(String userId) async {
+  /// Room left for more vehicle photos; zero once the cap is reached.
+  int get vehiclePhotoSlotsLeft =>
+      maxVehiclePhotos - _draft.vehiclePhotos.length;
+
+  /// Attaches a vehicle photo. Returns false when the cap is already reached
+  /// or the photo is already attached.
+  bool addVehiclePhoto(String path) {
+    if (_draft.vehiclePhotos.length >= maxVehiclePhotos) return false;
+    if (_draft.vehiclePhotos.contains(path)) return false;
+    _draft.vehiclePhotos.add(path);
+    notifyListeners();
+    return true;
+  }
+
+  void removeVehiclePhoto(int index) {
+    if (index >= 0 && index < _draft.vehiclePhotos.length) {
+      _draft.vehiclePhotos.removeAt(index);
+      notifyListeners();
+    }
+  }
+
+  /// Submit the booking draft to Railway API.
+  ///
+  /// With [keepDraft] the wizard state survives so payment can be retried;
+  /// call [completeCheckout] once the payment is confirmed.
+  Future<BookingModel?> submitBooking(String userId, {bool keepDraft = false}) async {
     _isSubmitting = true;
     _errorMessage = null;
     notifyListeners();
 
     try {
-      final insertMap = _draft.toSupabaseInsertMap(userId);
+      final insertMap = _draft.toInsertMap(userId);
       final res = await ApiClient.instance.post('/api/bookings', insertMap);
 
       if (res.isSuccess && res.data != null) {
         final resData = res.data as Map<String, dynamic>;
         final bookingJson = (resData['booking'] ?? resData) as Map<String, dynamic>;
-        final booking = BookingModel.fromSupabaseMap(bookingJson);
+        final booking = BookingModel.fromApiMap(bookingJson);
 
         if (!_bookings.any((b) => b.id == booking.id)) {
           _bookings.insert(0, booking);
         }
 
         _isSubmitting = false;
-        _draft = BookingDraft();
-        _currentStep = 0;
+        if (keepDraft) {
+          _pendingBooking = booking;
+        } else {
+          _draft = BookingDraft();
+          _currentStep = 0;
+        }
         notifyListeners();
 
         return booking;
@@ -248,10 +293,30 @@ class BookingProvider extends ChangeNotifier {
     }
   }
 
+  /// Payment confirmed: clear the wizard and refresh so the booking shows as paid.
+  void completeCheckout() {
+    _pendingBooking = null;
+    _draft = BookingDraft();
+    _currentStep = 0;
+    notifyListeners();
+    fetchBookings(silent: true);
+  }
+
+  /// Cancels the unpaid booking made for a checkout the user walked away from.
+  void _discardPendingBooking() {
+    final pending = _pendingBooking;
+    if (pending == null) return;
+    _pendingBooking = null;
+    cancelBooking(pending.id, onlyIfUnpaid: true);
+  }
+
   /// Cancel booking via Railway API
-  Future<bool> cancelBooking(String bookingId) async {
+  Future<bool> cancelBooking(String bookingId, {bool onlyIfUnpaid = false}) async {
     try {
-      final res = await ApiClient.instance.post('/api/bookings/$bookingId/cancel', {});
+      final res = await ApiClient.instance.post(
+        '/api/bookings/$bookingId/cancel',
+        {if (onlyIfUnpaid) 'onlyIfUnpaid': true},
+      );
 
       if (res.isSuccess) {
         final index = _bookings.indexWhere((b) => b.id == bookingId);
@@ -267,13 +332,14 @@ class BookingProvider extends ChangeNotifier {
             transportMode: b.transportMode,
             hasInsurance: b.hasInsurance,
             documentPaths: b.documentPaths,
+            vehiclePhotos: b.vehiclePhotos,
             basePrice: b.basePrice,
             insuranceFee: b.insuranceFee,
             totalAmount: b.totalAmount,
             status: BookingStatusEnum.cancelled,
             createdAt: b.createdAt,
             driverName: b.driverName,
-            driverPhone: b.driverPhone,
+            dispatchPhone: b.dispatchPhone,
             paymentReference: b.paymentReference,
           );
           notifyListeners();
@@ -288,6 +354,7 @@ class BookingProvider extends ChangeNotifier {
   }
 
   void resetDraft() {
+    _discardPendingBooking();
     _draft = BookingDraft();
     _currentStep = 0;
     notifyListeners();

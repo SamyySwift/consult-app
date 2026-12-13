@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
@@ -14,6 +15,7 @@ import '../../../core/utils/formatters.dart';
 import '../../../core/utils/motion.dart';
 import '../../vehicles/models/vehicle_document_model.dart';
 import '../../vehicles/widgets/order_request_document_view.dart';
+import '../../../core/widgets/donut_stats.dart';
 
 class _WaybillViewerWrapper extends StatelessWidget {
   final BookingModel booking;
@@ -161,7 +163,7 @@ class _NewBookingButton extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.add_rounded, size: 20, color: Colors.black),
+              Icon(CupertinoIcons.plus, size: 20, color: Colors.black),
               SizedBox(width: 6),
               Text(
                 'New Booking',
@@ -179,7 +181,7 @@ class _NewBookingButton extends StatelessWidget {
   }
 }
 
-class _BookingList extends StatelessWidget {
+class _BookingList extends StatefulWidget {
   final List<BookingModel> bookings;
   final bool isLoading;
   final bool failed;
@@ -191,6 +193,24 @@ class _BookingList extends StatelessWidget {
     required this.failed,
     required this.onRefresh,
   });
+
+  @override
+  State<_BookingList> createState() => _BookingListState();
+}
+
+class _BookingListState extends State<_BookingList> {
+  int _visibleCount = kListPageSize;
+
+  @override
+  void didUpdateWidget(covariant _BookingList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.bookings != oldWidget.bookings) {
+      // Keep visible count reasonable if list resets or changes
+      if (_visibleCount < kListPageSize) {
+        _visibleCount = kListPageSize;
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -205,34 +225,39 @@ class _BookingList extends StatelessWidget {
     // Loading, error and empty states still sit in a scroll view so
     // pull-to-refresh works on them too.
     Widget? placeholder;
-    if (isLoading) {
+    if (widget.isLoading) {
       placeholder = const Center(child: CircularProgressIndicator.adaptive());
-    } else if (failed) {
+    } else if (widget.failed) {
       placeholder = GlassEmptyState(
-        icon: Icons.cloud_off_rounded,
+        icon: CupertinoIcons.exclamationmark_triangle_fill,
         title: 'Couldn\'t Load Bookings',
         subtitle: 'Check your connection and try again.',
         action: GlassPillButton(
-          icon: Icons.refresh_rounded,
+          icon: CupertinoIcons.arrow_clockwise,
           label: 'Try Again',
-          onTap: onRefresh,
+          onTap: widget.onRefresh,
         ),
       );
-    } else if (bookings.isEmpty) {
+    } else if (widget.bookings.isEmpty) {
       placeholder = GlassEmptyState(
-        icon: Icons.list_alt_rounded,
+        icon: CupertinoIcons.square_list_fill,
         title: 'No Bookings',
         subtitle: 'Bookings you make will appear here.',
         action: GlassPillButton(
-          icon: Icons.add_rounded,
+          icon: CupertinoIcons.plus,
           label: 'New Booking',
           onTap: () => context.push(AppConstants.routeBookingNew),
         ),
       );
     }
 
+    final shownCount = _visibleCount < widget.bookings.length
+        ? _visibleCount
+        : widget.bookings.length;
+    final hasMore = shownCount < widget.bookings.length;
+
     return RefreshIndicator.adaptive(
-      onRefresh: onRefresh,
+      onRefresh: widget.onRefresh,
       child: placeholder != null
           ? ListView(
               physics: const AlwaysScrollableScrollPhysics(),
@@ -242,9 +267,26 @@ class _BookingList extends StatelessWidget {
           : ListView.builder(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: padding,
-              itemCount: bookings.length,
-              itemBuilder: (context, i) =>
-                  _BookingTile(booking: bookings[i], index: i),
+              itemCount: shownCount + (hasMore ? 1 : 0),
+              itemBuilder: (context, i) {
+                if (i == shownCount) {
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 8, bottom: 16),
+                    child: LoadMoreButton(
+                      remaining: widget.bookings.length - shownCount,
+                      onTap: () {
+                        setState(() {
+                          _visibleCount += kListPageSize;
+                        });
+                      },
+                    ),
+                  );
+                }
+                return _BookingTile(
+                  booking: widget.bookings[i],
+                  index: i,
+                );
+              },
             ),
     );
   }
@@ -272,7 +314,7 @@ class _BookingTile extends StatelessWidget {
                 Row(
                   children: [
                     IconTile(
-                      icon: Icons.directions_car_rounded,
+                      icon: CupertinoIcons.car_fill,
                       iconSize: 21,
                       radius: 15,
                     ),
@@ -339,7 +381,7 @@ class _BookingTile extends StatelessWidget {
                 Row(
                   children: [
                     Icon(
-                      Icons.location_on_rounded,
+                      CupertinoIcons.placemark_fill,
                       color: Colors.white.withValues(alpha: 0.4),
                       size: 14,
                     ),
@@ -426,7 +468,7 @@ class _BookingTile extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              Icons.description_outlined,
+                              CupertinoIcons.doc_text_fill,
                               size: 14,
                               color: Colors.white,
                             ),
@@ -470,7 +512,7 @@ class _BookingTile extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
-                                Icons.my_location_rounded,
+                                CupertinoIcons.location_fill,
                                 size: 14,
                                 color: Colors.black,
                               ),

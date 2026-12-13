@@ -17,7 +17,7 @@ extension JobStage on JobStatus {
       };
 
   /// Accent for chips and highlights: amber while awaiting confirmation,
-  /// red when cancelled, green otherwise.
+  /// red when cancelled, the accent otherwise.
   Color get color => switch (this) {
         JobStatus.assigned => DriverColors.warning,
         JobStatus.cancelled => DriverColors.error,

@@ -15,12 +15,12 @@ export const stores = {
   client: {
     name: 'Full Speed Logistics',
     appStore: null, // TODO: e.g. https://apps.apple.com/app/id0000000000
-    playStore: 'https://play.google.com/store/apps/details?id=com.carpitalconsult.consultlogistics',
+    playStore: 'https://play.google.com/store/apps/details?id=com.fullspeedlogisticsng.client',
   },
   driver: {
     name: 'Full Speed Driver',
     appStore: null, // TODO: add once the driver app is on the App Store
-    playStore: 'https://play.google.com/store/apps/details?id=com.automove.automove_driver',
+    playStore: 'https://play.google.com/store/apps/details?id=com.fullspeedlogisticsng.driver',
   },
 }
 
@@ -33,7 +33,7 @@ export const nav = [
   { label: 'FAQ', href: '#faq' },
 ]
 
-// Mirrors the defaults in consult_client (pricing_config in Supabase is the
+// Mirrors the defaults in consult_client (the API's pricing_config table is the
 // source of truth — keep these in step with the admin dashboard).
 export const services = [
   {

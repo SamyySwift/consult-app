@@ -1,15 +1,16 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../core/network/api_client.dart';
+import '../../../core/network/tracking_socket.dart';
+import '../../../core/services/local_notification_service.dart';
 import '../models/notification_model.dart';
+import '../../../core/services/push_notification_service.dart';
 
 class NotificationProvider extends ChangeNotifier {
-  final SupabaseClient _supabase = Supabase.instance.client;
-
   List<NotificationModel> _notifications = [];
   bool _isLoading = false;
   String? _errorMessage;
-  RealtimeChannel? _realtimeChannel;
+  StreamSubscription<Map<String, dynamic>>? _pushSubscription;
 
   // Stream controller to broadcast new incoming notifications for in-app alert banners
   final StreamController<NotificationModel> _newNotificationStreamController =
@@ -31,122 +32,91 @@ class NotificationProvider extends ChangeNotifier {
   List<NotificationModel> get transitNotifications =>
       _notifications.where((n) => n.bookingId != null).toList();
 
-  static const String defaultDemoClientId =
-      'b0000000-0000-0000-0000-000000000001';
+  bool? _wasLoggedIn;
 
   NotificationProvider() {
-    _initAuthListener();
+    _listenForPushes();
   }
 
-  void _initAuthListener() {
-    final user = _supabase.auth.currentUser;
-    final uid = user?.id ?? defaultDemoClientId;
-    fetchNotifications(uid);
-    subscribeToNotifications(uid);
+  /// Loads the bell when the user signs in and empties it on sign-out.
+  ///
+  /// Driven by [AuthProvider] rather than the constructor, because the auth
+  /// token is restored asynchronously and isn't there yet when the providers
+  /// are first built.
+  void onAuthChanged({required bool isLoggedIn}) {
+    if (_wasLoggedIn == isLoggedIn) return;
+    _wasLoggedIn = isLoggedIn;
 
-    _supabase.auth.onAuthStateChange.listen((data) {
-      final user = data.session?.user;
-      if (user != null) {
-        fetchNotifications(user.id);
-        subscribeToNotifications(user.id);
+    // This runs while the widget tree is building, so never notify
+    // synchronously.
+    Future.microtask(() {
+      if (isLoggedIn) {
+        fetchNotifications();
+        // Now that there's an auth token, tell the backend which device to
+        // reach this user on. Sign-out is handled in AuthProvider.logout,
+        // which still has the token the server needs.
+        PushNotificationService.instance.registerDevice();
       } else {
-        fetchNotifications(defaultDemoClientId);
-        subscribeToNotifications(defaultDemoClientId);
+        _notifications = [];
+        notifyListeners();
       }
     });
   }
 
-  String get _currentUid =>
-      _supabase.auth.currentUser?.id ?? defaultDemoClientId;
+  /// The server pushes the signed-in user's notifications down the tracking
+  /// socket, so an open app updates without polling.
+  void _listenForPushes() {
+    _pushSubscription = TrackingSocket.instance.notifications.listen((row) {
+      final incoming = NotificationModel.fromApiMap(row);
+      if (incoming.id.isEmpty) return;
 
-  /// Fetch notifications from Supabase
-  Future<void> fetchNotifications([String? userId]) async {
-    final uid = userId ?? _currentUid;
+      final index = _notifications.indexWhere((n) => n.id == incoming.id);
+      if (index >= 0) {
+        _notifications[index] = incoming;
+      } else {
+        _notifications.insert(0, incoming);
+        // Raises in-app banner
+        _newNotificationStreamController.add(incoming);
+
+        // Raises native OS push notification alert with sound & vibration
+        LocalNotificationService.instance.showNotification(
+          id: incoming.id.hashCode,
+          title: incoming.title,
+          body: incoming.body,
+          payload: incoming.bookingId,
+        );
+      }
+      notifyListeners();
+    });
+  }
+
+  /// Loads the signed-in user's notifications. The server identifies the user
+  /// from the auth token, so there's nothing to pass.
+  Future<void> fetchNotifications() async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
 
-    try {
-      final data = await _supabase
-          .from('notifications')
-          .select()
-          .eq('user_id', uid)
-          .order('created_at', ascending: false);
+    final res = await ApiClient.instance.get('/api/notifications');
 
-      _notifications = (data as List)
-          .map(
-            (json) =>
-                NotificationModel.fromSupabaseMap(json as Map<String, dynamic>),
-          )
+    if (res.isSuccess && res.data is List) {
+      _notifications = (res.data as List)
+          .whereType<Map<String, dynamic>>()
+          .map(NotificationModel.fromApiMap)
           .toList();
-    } catch (e) {
-      debugPrint('Error fetching notifications from Supabase: $e');
-      _errorMessage = 'Failed to load notifications: $e';
-    } finally {
-      _isLoading = false;
-      notifyListeners();
+      // A successful fetch proves we're signed in, so the socket can connect
+      // and start pushing.
+      TrackingSocket.instance.connect();
+    } else if (res.statusCode == 401) {
+      // Not signed in yet; an empty bell is the right answer, not an error.
+      _notifications = [];
+    } else {
+      debugPrint('Error fetching notifications: ${res.errorMessage}');
+      _errorMessage = res.errorMessage ?? 'Failed to load notifications';
     }
-  }
 
-  /// Subscribe to real-time notification events
-  void subscribeToNotifications(String userId) {
-    unsubscribeFromNotifications();
-
-    _realtimeChannel = _supabase
-        .channel('public:notifications:user_$userId')
-        .onPostgresChanges(
-          event: PostgresChangeEvent.all,
-          schema: 'public',
-          table: 'notifications',
-          filter: PostgresChangeFilter(
-            type: PostgresChangeFilterType.eq,
-            column: 'user_id',
-            value: userId,
-          ),
-          callback: (payload) {
-            final newRec = payload.newRecord;
-            if (payload.eventType == PostgresChangeEvent.insert &&
-                newRec.isNotEmpty) {
-              final newNotification = NotificationModel.fromSupabaseMap(newRec);
-
-              // Avoid duplicates
-              _notifications.removeWhere((n) => n.id == newNotification.id);
-              _notifications.insert(0, newNotification);
-
-              // Broadcast for in-app floating banner
-              _newNotificationStreamController.add(newNotification);
-              notifyListeners();
-            } else if (payload.eventType == PostgresChangeEvent.update &&
-                newRec.isNotEmpty) {
-              final updatedNotification = NotificationModel.fromSupabaseMap(
-                newRec,
-              );
-              final index = _notifications.indexWhere(
-                (n) => n.id == updatedNotification.id,
-              );
-              if (index >= 0) {
-                _notifications[index] = updatedNotification;
-              } else {
-                _notifications.insert(0, updatedNotification);
-              }
-              notifyListeners();
-            } else if (payload.eventType == PostgresChangeEvent.delete) {
-              final deletedId = payload.oldRecord['id']?.toString();
-              if (deletedId != null) {
-                _notifications.removeWhere((n) => n.id == deletedId);
-                notifyListeners();
-              }
-            }
-          },
-        )
-        .subscribe();
-  }
-
-  void unsubscribeFromNotifications() {
-    if (_realtimeChannel != null) {
-      _supabase.removeChannel(_realtimeChannel!);
-      _realtimeChannel = null;
-    }
+    _isLoading = false;
+    notifyListeners();
   }
 
   /// Mark single notification as read
@@ -156,13 +126,11 @@ class NotificationProvider extends ChangeNotifier {
       _notifications[index] = _notifications[index].copyWith(isRead: true);
       notifyListeners();
 
-      try {
-        await _supabase
-            .from('notifications')
-            .update({'is_read': true})
-            .eq('id', notificationId);
-      } catch (e) {
-        debugPrint('Error marking notification as read: $e');
+      final res = await ApiClient.instance.patch(
+        '/api/notifications/$notificationId/read',
+      );
+      if (!res.isSuccess) {
+        debugPrint('Error marking notification as read: ${res.errorMessage}');
       }
     }
   }
@@ -177,13 +145,9 @@ class NotificationProvider extends ChangeNotifier {
         .toList();
     notifyListeners();
 
-    try {
-      await _supabase
-          .from('notifications')
-          .update({'is_read': true})
-          .eq('user_id', _currentUid);
-    } catch (e) {
-      debugPrint('Error marking all notifications as read: $e');
+    final res = await ApiClient.instance.patch('/api/notifications/read-all');
+    if (!res.isSuccess) {
+      debugPrint('Error marking all notifications as read: ${res.errorMessage}');
     }
   }
 
@@ -192,10 +156,11 @@ class NotificationProvider extends ChangeNotifier {
     _notifications.removeWhere((n) => n.id == notificationId);
     notifyListeners();
 
-    try {
-      await _supabase.from('notifications').delete().eq('id', notificationId);
-    } catch (e) {
-      debugPrint('Error deleting notification: $e');
+    final res = await ApiClient.instance.delete(
+      '/api/notifications/$notificationId',
+    );
+    if (!res.isSuccess) {
+      debugPrint('Error deleting notification: ${res.errorMessage}');
     }
   }
 
@@ -204,16 +169,15 @@ class NotificationProvider extends ChangeNotifier {
     _notifications.clear();
     notifyListeners();
 
-    try {
-      await _supabase.from('notifications').delete().eq('user_id', _currentUid);
-    } catch (e) {
-      debugPrint('Error clearing all notifications: $e');
+    final res = await ApiClient.instance.delete('/api/notifications');
+    if (!res.isSuccess) {
+      debugPrint('Error clearing all notifications: ${res.errorMessage}');
     }
   }
 
   @override
   void dispose() {
-    unsubscribeFromNotifications();
+    _pushSubscription?.cancel();
     _newNotificationStreamController.close();
     super.dispose();
   }

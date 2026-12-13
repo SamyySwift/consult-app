@@ -159,8 +159,8 @@ class DriverThemeColors extends ThemeExtension<DriverThemeColors> {
   // ── Dark theme (Default Tesla-Inspired) ───────────────────────────────────
   static const DriverThemeColors dark = DriverThemeColors(
     primary: Color(0xFF000000),       // Pure Black
-    accent: Color(0xFF00C853),        // Emerald Green (Tesla Style)
-    accentLight: Color(0xFF00E676),   // Light Emerald Green
+    accent: Color(0xFFFF5A1F),        // Full Speed orange — the logo mark
+    accentLight: Color(0xFFFF8A5C),   // Lighter orange glow
     background: Color(0xFF000000),    // Pure Black
     surface: Color(0xFF111111),       // Carbon Card Surface
     surfaceVariant: Color(0xFF161616),// Secondary Carbon
@@ -168,7 +168,7 @@ class DriverThemeColors extends ThemeExtension<DriverThemeColors> {
     textSecondary: Color(0xFFA0A0A0), // Soft Gray
     textLight: Color(0xFF8A8A8A),     // Muted Gray, 6.1:1 on black
     textOnDark: Color(0xFFFFFFFF),
-    success: Color(0xFF00C853),
+    success: Color(0xFF00C853),       // Green stays for success
     successLight: Color(0xFF0A2E14),
     warning: Color(0xFFFFB300),
     warningLight: Color(0xFF332600),
@@ -186,16 +186,16 @@ class DriverThemeColors extends ThemeExtension<DriverThemeColors> {
     accentGradient: LinearGradient(
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
-      colors: [Color(0xFF00C853), Color(0xFF00E676)],
+      colors: [Color(0xFFFF5A1F), Color(0xFFFF8A5C)],
     ),
     heroGradient: LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
       colors: [Colors.transparent, Color(0xFF000000)],
     ),
-    jobAvailable: Color(0xFF00C853),
-    jobActive: Color(0xFF00C853),
-    jobCompleted: Color(0xFF00C853),
+    jobAvailable: Color(0xFFFF5A1F),
+    jobActive: Color(0xFFFF5A1F),
+    jobCompleted: Color(0xFF00C853),  // Done = green; available/active use the accent
     jobCancelled: Color(0xFFFF3B30),
   );
 
@@ -209,13 +209,13 @@ extension DriverThemeColorsExtension on BuildContext {
 }
 
 /// Backward-compatible shim — maps the static [DriverColors] API to the
-/// Tesla dark-theme emerald green colour values.
+/// dark-theme orange colour values.
 abstract final class DriverColors {
   static const Color primary       = Color(0xFF000000);
   static const Color primaryLight  = Color(0xFF161616);
-  static const Color accent        = Color(0xFF00C853);
-  static const Color accentDark    = Color(0xFF009624);
-  static const Color accentLight   = Color(0xFF00E676);
+  static const Color accent        = Color(0xFFFF5A1F);
+  static const Color accentDark    = Color(0xFFD73C00);
+  static const Color accentLight   = Color(0xFFFF8A5C);
   static const Color background    = Color(0xFF000000);
   static const Color surface       = Color(0xFF111111);
   static const Color surfaceVariant = Color(0xFF161616);
@@ -232,8 +232,8 @@ abstract final class DriverColors {
   static const Color infoLight     = Color(0xFF0A1A33);
   static const Color border        = Color(0xFF222222);
   static const Color divider       = Color(0xFF1A1A1A);
-  static const Color jobAvailable  = Color(0xFF00C853);
-  static const Color jobActive     = Color(0xFF00C853);
+  static const Color jobAvailable  = Color(0xFFFF5A1F);
+  static const Color jobActive     = Color(0xFFFF5A1F);
   static const Color jobCompleted  = Color(0xFF00C853);
   static const Color jobCancelled  = Color(0xFFFF3B30);
 
@@ -246,7 +246,7 @@ abstract final class DriverColors {
   static const LinearGradient accentGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF00C853), Color(0xFF00E676)],
+    colors: [Color(0xFFFF5A1F), Color(0xFFFF8A5C)],
   );
 
   static const LinearGradient earningsGradient = LinearGradient(

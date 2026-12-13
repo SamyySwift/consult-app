@@ -1,7 +1,7 @@
 import { LoaderCircle } from 'lucide-react';
 
 const VARIANTS = {
-  // Green gradient pill with black text: the one call to action on a screen
+  // Accent gradient pill with black text: the one call to action on a screen
   primary: 'gradient-accent text-black shadow-glow hover:brightness-110',
   glass: 'glass text-white hover:bg-white/8',
   outline: 'border border-line text-white hover:bg-white/5',

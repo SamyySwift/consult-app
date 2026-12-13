@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -15,18 +16,48 @@ import '../../../core/utils/formatters.dart';
 import '../../../core/utils/links.dart';
 import '../../../core/utils/motion.dart';
 import '../auth/providers/auth_provider.dart';
+import '../profile/widgets/complete_profile_sheet.dart';
 import '../notifications/providers/notification_provider.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
   /// Active shipments listed on the landing page before "See All".
   static const _maxShipmentsShown = 3;
+
+  /// Asked once per visit to this screen, not on every rebuild.
+  bool _askedToCompleteProfile = false;
+
+  /// A social sign-in can leave us without a usable name or any phone number.
+  /// This is the first screen after signing in, and the moment those details
+  /// matter, so ask here rather than hoping the person opens Profile.
+  void _maybeAskToCompleteProfile(AuthProvider auth) {
+    if (_askedToCompleteProfile) return;
+    if (!auth.isLoggedIn ||
+        !auth.needsProfileCompletion ||
+        auth.profilePromptDeferred) {
+      return;
+    }
+    _askedToCompleteProfile = true;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final saved = await showCompleteProfileSheet(context);
+      // Dismissed with "Later": don't ask again until the next launch.
+      if (!saved && mounted) auth.deferProfilePrompt();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return Consumer2<AuthProvider, BookingProvider>(
       builder: (context, auth, bookingProv, _) {
+        _maybeAskToCompleteProfile(auth);
         final user = auth.user;
         final active = bookingProv.activeBookings;
         final bookings = bookingProv.bookings;
@@ -42,11 +73,11 @@ class HomeScreen extends StatelessWidget {
           shipmentSlot = const _ShipmentSkeleton();
         } else if (bookings.isEmpty && bookingProv.errorMessage != null) {
           shipmentSlot = GlassEmptyState(
-            icon: Icons.cloud_off_rounded,
+            icon: CupertinoIcons.exclamationmark_triangle_fill,
             title: 'Couldn\'t Load Bookings',
             subtitle: 'Check your connection and try again.',
             action: GlassPillButton(
-              icon: Icons.refresh_rounded,
+              icon: CupertinoIcons.arrow_clockwise,
               label: 'Try Again',
               onTap: bookingProv.fetchBookings,
             ),
@@ -126,7 +157,7 @@ class HomeScreen extends StatelessWidget {
                               value: '${active.length}',
                               pills: [
                                 _statusPill(
-                                  Icons.hourglass_bottom_rounded,
+                                  CupertinoIcons.hourglass_bottomhalf_fill,
                                   'Pending',
                                   countWhere(
                                     (s) =>
@@ -136,13 +167,13 @@ class HomeScreen extends StatelessWidget {
                                   bookings.length,
                                 ),
                                 _statusPill(
-                                  Icons.local_shipping_rounded,
+                                  CupertinoIcons.cube_box_fill,
                                   'In Transit',
                                   countWhere((s) => s.isTrackable),
                                   bookings.length,
                                 ),
                                 _statusPill(
-                                  Icons.check_circle_rounded,
+                                  CupertinoIcons.checkmark_circle_fill,
                                   'Delivered',
                                   countWhere(
                                     (s) => s == BookingStatusEnum.delivered,
@@ -221,7 +252,7 @@ class HomeScreen extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 _QuickAction(
-                                  icon: Icons.add_circle_rounded,
+                                  icon: CupertinoIcons.plus_circle_fill,
                                   label: 'New\nBooking',
                                   onTap: () => context.push(
                                     AppConstants.routeBookingNew,
@@ -229,21 +260,21 @@ class HomeScreen extends StatelessWidget {
                                 ),
                                 SizedBox(width: 12),
                                 _QuickAction(
-                                  icon: Icons.my_location_rounded,
+                                  icon: CupertinoIcons.location_fill,
                                   label: 'Track\nVehicle',
                                   onTap: () =>
                                       context.go(AppConstants.routeTrack),
                                 ),
                                 SizedBox(width: 12),
                                 _QuickAction(
-                                  icon: Icons.credit_card_rounded,
+                                  icon: CupertinoIcons.creditcard_fill,
                                   label: 'Payment\nHistory',
                                   onTap: () =>
                                       context.go(AppConstants.routePayments),
                                 ),
                                 SizedBox(width: 12),
                                 _QuickAction(
-                                  icon: Icons.support_agent_rounded,
+                                  icon: CupertinoIcons.headphones,
                                   label: 'Support',
                                   onTap: () => openLink(
                                     context,
@@ -334,13 +365,14 @@ class _HeroBackdrop extends StatelessWidget {
           left: 0,
           right: 0,
           height: height * 0.55,
-          // Modulate (not multiply) so the green tint only touches the photo's
+          // Modulate (not multiply) so the warm tint only touches the photo's
           // own pixels; multiply also paints transparent areas.
           child: Image.network(
             AppConstants.heroImageUrl,
+            cacheWidth: 1200,
             fit: BoxFit.cover,
             alignment: Alignment(0.15, 0),
-            color: Color(0xFF6E9C86),
+            color: Color(0xFF9C7A6D),
             colorBlendMode: BlendMode.modulate,
             errorBuilder: (_, _, _) => const SizedBox.shrink(),
           ),
@@ -397,7 +429,7 @@ class _NotificationButton extends StatelessWidget {
     return Consumer<NotificationProvider>(
       builder: (context, notifProv, _) {
         return GlassIconButton(
-          icon: Icons.notifications_outlined,
+          icon: CupertinoIcons.bell_fill,
           semanticLabel: 'Notifications',
           badgeCount: notifProv.unreadCount,
           onTap: () => context.push(AppConstants.routeNotifications),
@@ -425,15 +457,38 @@ class _Avatar extends StatelessWidget {
           height: 46,
           radius: 23,
           blur: true,
-          child: Center(
-            child: Text(
-              user?.initials ?? 'U',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
+          child: ClipOval(
+            child: (user?.avatarUrl != null && user!.avatarUrl!.isNotEmpty)
+                ? Image.network(
+                    user.avatarUrl!,
+                    width: 46,
+                    height: 46,
+                    // Decoded at roughly the size it is drawn. A camera photo
+                    // left at full resolution costs tens of MB for a 46px
+                    // avatar.
+                    cacheWidth: 138,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => Center(
+                      child: Text(
+                        user.initials,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  )
+                : Center(
+                    child: Text(
+                      user?.initials ?? 'U',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
           ),
         ),
       ),
@@ -563,7 +618,7 @@ class _FeaturedShipmentCard extends StatelessWidget {
               ),
               SizedBox(width: 14),
               IconTile(
-                icon: Icons.directions_car_rounded,
+                icon: CupertinoIcons.car_fill,
                 size: 72,
                 iconSize: 34,
                 radius: 20,
@@ -573,7 +628,7 @@ class _FeaturedShipmentCard extends StatelessWidget {
           ),
           SizedBox(height: 18),
           GlassPillButton(
-            icon: Icons.my_location_rounded,
+            icon: CupertinoIcons.location_fill,
             label: 'Track live',
             onTap: onTrack,
           ),
@@ -644,7 +699,7 @@ class _EmptyShipmentCard extends StatelessWidget {
           Row(
             children: [
               IconTile(
-                icon: Icons.local_shipping_outlined,
+                icon: CupertinoIcons.cube_box_fill,
                 size: 56,
                 iconSize: 28,
                 radius: 18,
@@ -678,7 +733,7 @@ class _EmptyShipmentCard extends StatelessWidget {
           ),
           SizedBox(height: 18),
           GlassPillButton(
-            icon: Icons.add_rounded,
+            icon: CupertinoIcons.plus,
             label: 'New Booking',
             onTap: onBook,
           ),
@@ -703,7 +758,7 @@ class _ShipmentRow extends StatelessWidget {
       padding: EdgeInsets.all(14),
       child: Row(
         children: [
-          IconTile(icon: Icons.directions_car_rounded, size: 42),
+          IconTile(icon: CupertinoIcons.car_fill, size: 42),
           SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -735,7 +790,7 @@ class _ShipmentRow extends StatelessWidget {
           SizedBox(width: 8),
           StatusBadge(status: booking.status, compact: true),
           Icon(
-            Icons.chevron_right_rounded,
+            CupertinoIcons.chevron_right,
             size: 20,
             color: Colors.white.withValues(alpha: 0.4),
           ),
@@ -816,6 +871,7 @@ class _PromoBanner extends StatelessWidget {
             children: [
               Image.network(
                 AppConstants.heroImageUrl,
+                cacheWidth: 900,
                 fit: BoxFit.cover,
                 alignment: Alignment(0.4, 0),
                 errorBuilder: (_, _, _) => const SizedBox.shrink(),
@@ -871,7 +927,7 @@ class _PromoBanner extends StatelessWidget {
                             ),
                             SizedBox(width: 2),
                             Icon(
-                              Icons.chevron_right_rounded,
+                              CupertinoIcons.chevron_right,
                               size: 18,
                               color: context.colors.accent,
                             ),

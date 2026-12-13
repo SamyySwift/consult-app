@@ -12,3 +12,7 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+
+# Machine-specific files Android Studio writes under app/
+/app/local.properties
+/app/.gradle/

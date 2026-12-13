@@ -33,8 +33,15 @@ class ApiClient {
     _token = prefs.getString(AppConstants.keyAuthToken);
   }
 
-  Future<void> setToken(String? token) async {
+  /// True while the stored token is a browsing-only guest token, which no
+  /// account endpoint accepts. Callers use it to skip requests that would
+  /// only ever come back 401.
+  bool _isGuestToken = false;
+  bool get isGuestToken => _isGuestToken;
+
+  Future<void> setToken(String? token, {bool guest = false}) async {
     _token = token;
+    _isGuestToken = token != null && token.isNotEmpty && guest;
     final prefs = await SharedPreferences.getInstance();
     if (token != null) {
       await prefs.setString(AppConstants.keyAuthToken, token);
@@ -117,6 +124,117 @@ class ApiClient {
       }
     } catch (e) {
       debugPrint('API GET error ($endpoint): $e');
+      return ApiResponse(
+        isSuccess: false,
+        statusCode: 0,
+        errorMessage: 'Network error: Please check your internet connection.',
+      );
+    }
+  }
+
+  Future<ApiResponse> put(String endpoint, [Map<String, dynamic>? body]) async {
+    final url = Uri.parse('$baseUrl$endpoint');
+    try {
+      final res = await http.put(
+        url,
+        headers: _buildHeaders(),
+        body: body == null ? null : jsonEncode(body),
+      );
+      final decoded = _tryDecodeJson(res.body);
+
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        return ApiResponse(
+          isSuccess: true,
+          statusCode: res.statusCode,
+          data: decoded,
+        );
+      } else {
+        final errorMsg = decoded is Map
+            ? (decoded['error'] ?? decoded['message'] ?? 'Request failed')
+            : 'Request failed (${res.statusCode})';
+        return ApiResponse(
+          isSuccess: false,
+          statusCode: res.statusCode,
+          errorMessage: errorMsg.toString(),
+          data: decoded,
+        );
+      }
+    } catch (e) {
+      debugPrint('API PUT error ($endpoint): $e');
+      return ApiResponse(
+        isSuccess: false,
+        statusCode: 0,
+        errorMessage: 'Network error: Please check your internet connection.',
+      );
+    }
+  }
+
+  Future<ApiResponse> patch(String endpoint, [Map<String, dynamic>? body]) async {
+    final url = Uri.parse('$baseUrl$endpoint');
+    try {
+      final res = await http.patch(
+        url,
+        headers: _buildHeaders(),
+        body: body == null ? null : jsonEncode(body),
+      );
+      final decoded = _tryDecodeJson(res.body);
+
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        return ApiResponse(
+          isSuccess: true,
+          statusCode: res.statusCode,
+          data: decoded,
+        );
+      } else {
+        final errorMsg = decoded is Map
+            ? (decoded['error'] ?? decoded['message'] ?? 'Request failed')
+            : 'Request failed (${res.statusCode})';
+        return ApiResponse(
+          isSuccess: false,
+          statusCode: res.statusCode,
+          errorMessage: errorMsg.toString(),
+          data: decoded,
+        );
+      }
+    } catch (e) {
+      debugPrint('API PATCH error ($endpoint): $e');
+      return ApiResponse(
+        isSuccess: false,
+        statusCode: 0,
+        errorMessage: 'Network error: Please check your internet connection.',
+      );
+    }
+  }
+
+  Future<ApiResponse> delete(String endpoint, [Map<String, dynamic>? body]) async {
+    final url = Uri.parse('$baseUrl$endpoint');
+    try {
+      final res = await http.delete(
+        url,
+        headers: _buildHeaders(),
+        body: body == null ? null : jsonEncode(body),
+      );
+      final decoded = _tryDecodeJson(res.body);
+
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        return ApiResponse(
+          isSuccess: true,
+          statusCode: res.statusCode,
+          data: decoded,
+        );
+      } else {
+        final errorMsg = decoded is Map
+            ? (decoded['error'] ?? decoded['message'] ?? 'Request failed')
+            : 'Request failed (${res.statusCode})';
+        return ApiResponse(
+          isSuccess: false,
+          statusCode: res.statusCode,
+          errorMessage: errorMsg.toString(),
+          data: decoded,
+        );
+      }
+    } catch (e) {
+      debugPrint('API DELETE error ($endpoint): $e');
       return ApiResponse(
         isSuccess: false,
         statusCode: 0,

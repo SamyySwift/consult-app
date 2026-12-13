@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
@@ -143,7 +144,7 @@ class _Step2LocationsState extends State<Step2Locations> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _SectionHeader(
-              icon: Icons.location_on_rounded,
+              icon: CupertinoIcons.placemark_fill,
               title: 'Pickup & Delivery',
               subtitle: 'Set your vehicle pickup and drop-off locations',
             ),
@@ -193,7 +194,7 @@ class _Step2LocationsState extends State<Step2Locations> {
                   child: GestureDetector(
                     onTap: _pickDate,
                     child: _DateTimeChip(
-                      icon: Icons.calendar_today_rounded,
+                      icon: CupertinoIcons.calendar,
                       label: _dateDisplay,
                       isSelected: _pickupDate != null,
                     ),
@@ -205,7 +206,7 @@ class _Step2LocationsState extends State<Step2Locations> {
                   child: GestureDetector(
                     onTap: _pickTime,
                     child: _DateTimeChip(
-                      icon: Icons.access_time_rounded,
+                      icon: CupertinoIcons.clock_fill,
                       label: _timeDisplay,
                       isSelected: _pickupTime != null,
                     ),
@@ -224,7 +225,7 @@ class _Step2LocationsState extends State<Step2Locations> {
               ),
               child: Row(
                 children: [
-                  Icon(Icons.info_outline_rounded, color: context.colors.info, size: 16),
+                  Icon(CupertinoIcons.info_circle_fill, color: context.colors.info, size: 16),
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -292,8 +293,8 @@ class _RoutePreviewMapState extends State<_RoutePreviewMap> {
           iconSize: 14,
         );
     final icons = await Future.wait([
-      pin(context.colors.success, Icons.radio_button_checked),
-      pin(context.colors.error, Icons.location_on),
+      pin(context.colors.success, CupertinoIcons.largecircle_fill_circle),
+      pin(context.colors.error, CupertinoIcons.placemark_fill),
     ]);
     if (!mounted) return;
     setState(() {

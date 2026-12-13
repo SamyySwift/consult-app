@@ -1,20 +1,35 @@
 import { Router, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { pool } from '../db';
-import { getInsurancePercentage } from '../settings';
+import { withoutBookingMedia } from '../bookingMedia';
+import { getInsurancePercentage, SUPPORT_PHONE } from '../settings';
+import { notifyBookingCancelled } from '../services/bookingNotifications';
 
 export const bookingsRouter = Router();
 const JWT_SECRET = process.env.JWT_SECRET || 'carpital_consult_super_secret_jwt_key_2026';
 
-function extractUserId(req: Request): string | null {
+// Vehicle photos a client may attach to one booking. The app enforces the
+// same cap; this is the backstop.
+const MAX_VEHICLE_PHOTOS = 5;
+
+/**
+ * The signed-in user, taken only from a verified token.
+ *
+ * Never falls back to a user id in the body or query string: that is a claim
+ * the caller makes about themselves, and trusting it let anyone read anyone
+ * else's bookings by passing their id.
+ */
+function authUserId(req: Request): string | null {
   const authHeader = req.headers.authorization;
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    try {
-      const decoded = jwt.verify(authHeader.split(' ')[1], JWT_SECRET) as { id: string };
-      return decoded.id;
-    } catch (_) {}
+  if (!authHeader?.startsWith('Bearer ')) return null;
+  try {
+    const decoded = jwt.verify(authHeader.split(' ')[1], JWT_SECRET) as {
+      id?: string;
+    };
+    return decoded.id ?? null;
+  } catch (_) {
+    return null;
   }
-  return (req.body.userId || req.query.userId) as string | null;
 }
 
 // -------------------------------------------------------------
@@ -30,10 +45,34 @@ bookingsRouter.get('/settings', async (_req: Request, res: Response): Promise<vo
 });
 
 // -------------------------------------------------------------
+// GET /api/bookings/pricing - Service tier prices for the booking wizard
+// -------------------------------------------------------------
+bookingsRouter.get('/pricing', async (_req: Request, res: Response): Promise<void> => {
+  try {
+    // Rows without a service_type are legacy vehicle-class entries the app
+    // never offered, so they stay out of the wizard.
+    const result = await pool.query(
+      `SELECT id, service_type, name, description, base_price, enclosed_addon, insurance_rate
+       FROM public.pricing_config
+       WHERE service_type IS NOT NULL
+       ORDER BY base_price ASC`
+    );
+    res.json(result.rows);
+  } catch (err: any) {
+    console.error('Error fetching pricing config:', err);
+    res.status(500).json({ error: 'Failed to fetch pricing: ' + err.message });
+  }
+});
+
+// -------------------------------------------------------------
 // POST /api/bookings - Create new booking
 // -------------------------------------------------------------
 bookingsRouter.post('/', async (req: Request, res: Response): Promise<void> => {
-  const userId = extractUserId(req) || req.body.user_id || req.body.userId;
+  const userId = authUserId(req);
+  if (!userId) {
+    res.status(401).json({ error: 'Sign in to create a booking' });
+    return;
+  }
   const b = req.body;
 
   const pickupAddress = b.pickup_address || b.pickupAddress;
@@ -51,6 +90,12 @@ bookingsRouter.post('/', async (req: Request, res: Response): Promise<void> => {
   const hasInsurance = !!(b.has_insurance ?? b.hasInsurance);
   const pickupDateTime = b.pickup_datetime || b.pickupDateTime;
   const documentPaths = b.document_paths || b.documentPaths || [];
+
+  // Photos of the vehicle, optional, and never more than the app's limit of 5
+  const rawVehiclePhotos = b.vehicle_photos ?? b.vehiclePhotos ?? [];
+  const vehiclePhotos = (Array.isArray(rawVehiclePhotos) ? rawVehiclePhotos : [])
+    .filter((p: unknown) => typeof p === 'string' && p.trim().length > 0)
+    .slice(0, MAX_VEHICLE_PHOTOS);
 
   // Vehicle information (support both separate fields and vehicleDetails object)
   const vehicleDetails = b.vehicle_details || b.vehicleDetails || {};
@@ -109,13 +154,14 @@ bookingsRouter.post('/', async (req: Request, res: Response): Promise<void> => {
         vehicle_vin,
         vehicle_details,
         document_paths,
+        vehicle_photos,
         has_insurance,
         insurance_amount,
         pickup_datetime,
         vehicle_value
       ) VALUES (
         $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 'pending',
-        $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26
+        $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27
       )
       RETURNING *`,
       [
@@ -141,6 +187,7 @@ bookingsRouter.post('/', async (req: Request, res: Response): Promise<void> => {
         vehicleVin,
         JSON.stringify(vehicleDetails),
         JSON.stringify(documentPaths),
+        JSON.stringify(vehiclePhotos),
         hasInsurance,
         insuranceFee,
         pickupDateTime || null,
@@ -158,34 +205,52 @@ bookingsRouter.post('/', async (req: Request, res: Response): Promise<void> => {
   }
 });
 
+/**
+ * Gives the client dispatch's number in place of the driver's.
+ *
+ * A client who can ring the driver directly will, mid-journey, and that takes
+ * the driver's attention off the road. Dispatch can reach the driver safely,
+ * so every client-facing route hands back the support line under the same
+ * field the app already reads. Only set once a driver is actually assigned,
+ * so the app's "driver assigned" checks keep working.
+ */
+function withDispatchPhone<T extends Record<string, any>>(row: T): T {
+  if (!row) return row;
+  return { ...row, driver_phone: row.driver_id ? SUPPORT_PHONE : null };
+}
+
 // -------------------------------------------------------------
 // GET /api/bookings - List user bookings
 // -------------------------------------------------------------
 bookingsRouter.get('/', async (req: Request, res: Response): Promise<void> => {
-  const userId = extractUserId(req);
+  const userId = authUserId(req);
+  // Without this the query ran with no WHERE clause and returned every
+  // booking in the database - names, phone numbers and addresses included.
+  if (!userId) {
+    res.status(401).json({ error: 'Unauthorized' });
+    return;
+  }
 
   try {
     let query = `
       SELECT b.*, 
              d.first_name as driver_first_name, 
              d.last_name as driver_last_name, 
-             d.phone as driver_phone,
              d.vehicle_type as driver_vehicle_type,
              d.vehicle_plate as driver_vehicle_plate
       FROM public.bookings b
       LEFT JOIN public.users d ON b.driver_id = d.id
     `;
-    const params: any[] = [];
-
-    if (userId) {
-      query += ` WHERE b.user_id = $1`;
-      params.push(userId);
-    }
-
-    query += ` ORDER BY b.created_at DESC`;
+    const params: any[] = [userId];
+    query += ` WHERE b.user_id = $1 ORDER BY b.created_at DESC`;
 
     const result = await pool.query(query, params);
-    res.json(result.rows);
+    // The signature stays: the Handover POD shows it from this list
+    res.json(
+      result.rows.map((row) =>
+        withDispatchPhone(withoutBookingMedia(row, ['client_signature_url']))
+      )
+    );
   } catch (err: any) {
     console.error('Error fetching bookings:', err);
     res.status(500).json({ error: 'Failed to fetch bookings' });
@@ -197,13 +262,17 @@ bookingsRouter.get('/', async (req: Request, res: Response): Promise<void> => {
 // -------------------------------------------------------------
 bookingsRouter.get('/:id', async (req: Request, res: Response): Promise<void> => {
   const { id } = req.params;
+  const userId = authUserId(req);
+  if (!userId) {
+    res.status(401).json({ error: 'Unauthorized' });
+    return;
+  }
 
   try {
     const result = await pool.query(
       `SELECT b.*, 
               d.first_name as driver_first_name, 
               d.last_name as driver_last_name, 
-              d.phone as driver_phone,
               d.vehicle_type as driver_vehicle_type,
               d.vehicle_plate as driver_vehicle_plate,
               u.first_name as user_first_name,
@@ -221,7 +290,14 @@ bookingsRouter.get('/:id', async (req: Request, res: Response): Promise<void> =>
       return;
     }
 
-    res.json(result.rows[0]);
+    // Someone else's booking is not theirs to read. 404 rather than 403, so
+    // the endpoint doesn't confirm which booking references exist.
+    if (result.rows[0].user_id !== userId) {
+      res.status(404).json({ error: 'Booking not found' });
+      return;
+    }
+
+    res.json(withDispatchPhone(result.rows[0]));
   } catch (err: any) {
     console.error('Error fetching booking:', err);
     res.status(500).json({ error: 'Failed to fetch booking details' });
@@ -233,20 +309,34 @@ bookingsRouter.get('/:id', async (req: Request, res: Response): Promise<void> =>
 // -------------------------------------------------------------
 bookingsRouter.post('/:id/cancel', async (req: Request, res: Response): Promise<void> => {
   const { id } = req.params;
+  const userId = authUserId(req);
+  // Only the person who made the booking may cancel it.
+  if (!userId) {
+    res.status(401).json({ error: 'Unauthorized' });
+    return;
+  }
+  // Set when the app abandons an unpaid checkout; never cancel a paid booking that way
+  const onlyIfUnpaid = req.body?.onlyIfUnpaid === true;
 
   try {
     const result = await pool.query(
       `UPDATE public.bookings 
        SET status = 'cancelled', updated_at = NOW() 
        WHERE (id::text = $1 OR booking_reference = $1) AND status = 'pending'
+         AND user_id = $3
+         AND ($2::boolean = false OR COALESCE(payment_status, 'unpaid') <> 'paid')
        RETURNING *`,
-      [id]
+      [id, onlyIfUnpaid, userId]
     );
 
     if (result.rows.length === 0) {
       res.status(400).json({ error: 'Booking cannot be cancelled (must be in pending state)' });
       return;
     }
+
+    // Backing out of checkout drops the draft booking behind the scenes; only
+    // a cancellation the client actually asked for is worth telling them about
+    if (!onlyIfUnpaid) void notifyBookingCancelled(result.rows[0].id);
 
     res.json({ success: true, booking: result.rows[0] });
   } catch (err: any) {

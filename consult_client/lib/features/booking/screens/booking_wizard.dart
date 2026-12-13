@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:go_router/go_router.dart';
+import '../../../core/constants/app_constants.dart';
+import '../../profile/widgets/complete_profile_sheet.dart';
 import 'package:provider/provider.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../auth/providers/auth_provider.dart';
 import '../providers/booking_provider.dart';
+import '../services/payment_service.dart';
+import 'paystack_checkout_screen.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/loading_overlay.dart';
 import '../steps/step_1_vehicle_details.dart';
@@ -68,7 +72,7 @@ class _BookingWizardState extends State<BookingWizard> {
                 ? null
                 : AppBar(
                     leading: IconButton(
-                      icon: Icon(Icons.close_rounded),
+                      icon: Icon(CupertinoIcons.xmark),
                       onPressed: () {
                         _showExitDialog(context, bookingProv);
                       },
@@ -101,7 +105,7 @@ class _BookingWizardState extends State<BookingWizard> {
                       Step3ServiceType(onNext: () => _goNext(bookingProv)),
                       Step4Insurance(onNext: () => _goNext(bookingProv)),
                       Step5Documents(onNext: () => _goNext(bookingProv)),
-                      Step6ReviewPay(onNext: () => _submitBooking(bookingProv)),
+                      Step6ReviewPay(onNext: (channel) => _payAndConfirm(bookingProv, channel)),
                       Step7Confirmation(),
                     ],
                   ),
@@ -119,24 +123,102 @@ class _BookingWizardState extends State<BookingWizard> {
     _animateToPage(prov.currentStep);
   }
 
-  Future<void> _submitBooking(BookingProvider prov) async {
-    final auth = context.read<AuthProvider>();
-    final userId = auth.user?.id ??
-        Supabase.instance.client.auth.currentUser?.id ??
-        'b0000000-0000-0000-0000-000000000001';
+  /// Asks a guest to sign in at the point of booking, keeping the quote they
+  /// just built so they come back to it rather than starting over.
+  Future<void> _promptSignIn() async {
+    final proceed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF14171A),
+        title: const Text(
+          'Sign in to book',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+        ),
+        content: Text(
+          'Your quote is ready. We need an account to confirm the booking, '
+          'take payment and keep you updated on the vehicle.',
+          style: TextStyle(color: Colors.white.withValues(alpha: 0.7)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Not now'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Sign In'),
+          ),
+        ],
+      ),
+    );
 
-    final booking = await prov.submitBooking(userId);
+    if (proceed != true || !mounted) return;
+    await context.read<AuthProvider>().clearGuest();
+    if (mounted) context.go(AppConstants.routeLogin);
+  }
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: context.colors.error),
+    );
+  }
+
+  /// Creates the booking (once), takes payment through Paystack, then
+  /// confirms with the server before showing the confirmation page.
+  Future<void> _payAndConfirm(BookingProvider prov, String channel) async {
+    final auth = context.read<AuthProvider>();
+
+    // Pricing a move is open to anyone; placing the booking is not. This is
+    // the checkout step guideline 5.1.1(v) allows an account to be required
+    // for, and a booking has to belong to a real person to be delivered.
+    if (auth.needsAccount) {
+      await _promptSignIn();
+      return;
+    }
+
+    // A booking cannot be dispatched to someone we can't name or ring, and a
+    // social sign-in may have given us neither. Mandatory here, unlike the
+    // gentler prompt on the home screen.
+    if (auth.needsProfileCompletion) {
+      final saved = await showCompleteProfileSheet(context, mandatory: true);
+      if (!mounted || !saved) return;
+    }
+
+    final userId = auth.user!.id;
+
+    // Reuse the booking from an earlier failed attempt instead of duplicating it
+    final booking = prov.pendingBooking ?? await prov.submitBooking(userId, keepDraft: true);
+    if (!mounted) return;
+    if (booking == null) {
+      _showError(prov.errorMessage ?? 'Failed to submit booking. Please check connection.');
+      return;
+    }
+
+    final init = await PaymentService.instance.initialize(bookingId: booking.id, channel: channel);
+    if (!mounted) return;
+    final session = init.session;
+    if (session == null) {
+      _showError(init.error ?? 'Could not start payment');
+      return;
+    }
+
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => PaystackCheckoutScreen(session: session),
+      ),
+    );
     if (!mounted) return;
 
-    if (booking != null) {
+    // The redirect alone proves nothing; ask the server to confirm with Paystack
+    final result = await PaymentService.instance.verify(session.reference);
+    if (!mounted) return;
+
+    if (result.paid) {
+      prov.completeCheckout();
       _animateToPage(6);
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(prov.errorMessage ?? 'Failed to submit booking. Please check connection.'),
-          backgroundColor: context.colors.error,
-        ),
-      );
+      _showError(result.message ?? 'Payment was not completed. You can try again.');
     }
   }
 

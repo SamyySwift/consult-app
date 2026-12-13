@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:provider/provider.dart';
 import '../providers/booking_provider.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -65,7 +66,7 @@ class _Step4InsuranceState extends State<Step4Insurance> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _SectionHeader(
-            icon: Icons.shield_rounded,
+            icon: CupertinoIcons.shield_fill,
             title: 'Insurance',
             subtitle: 'Protect your vehicle during transit',
           ),
@@ -111,7 +112,7 @@ class _Step4InsuranceState extends State<Step4Insurance> {
               child: Row(
                 children: [
                   Icon(
-                    !_hasInsurance ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                    !_hasInsurance ? CupertinoIcons.checkmark_circle_fill : CupertinoIcons.circle,
                     color: !_hasInsurance ? context.colors.error : context.colors.textLight,
                     size: 22,
                   ),
@@ -148,7 +149,7 @@ class _Step4InsuranceState extends State<Step4Insurance> {
               ),
               child: Row(
                 children: [
-                  Icon(Icons.check_circle_rounded, color: context.colors.success, size: 18),
+                  Icon(CupertinoIcons.checkmark_circle_fill, color: context.colors.success, size: 18),
                   SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -207,7 +208,7 @@ class _InsuranceCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Icon(
-                  isSelected ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                  isSelected ? CupertinoIcons.checkmark_circle_fill : CupertinoIcons.circle,
                   color: isSelected ? context.colors.accent : context.colors.textLight,
                   size: 22,
                 ),
@@ -289,7 +290,7 @@ class _InsuranceCard extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.check_rounded, color: context.colors.success, size: 16),
+                    Icon(CupertinoIcons.checkmark, color: context.colors.success, size: 16),
                     SizedBox(width: 8),
                     Expanded(
                       child: Text(f, style: TextStyle(fontSize: 12, color: context.colors.textSecondary)),

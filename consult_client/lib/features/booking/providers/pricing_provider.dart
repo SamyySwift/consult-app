@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/network/api_client.dart';
 import '../models/pricing_model.dart';
 
@@ -24,7 +23,7 @@ class PricingProvider extends ChangeNotifier {
   Future<void> _fetchInsurancePercentage() async {
     final res = await ApiClient.instance.get('/api/bookings/settings');
     final pct = res.isSuccess && res.data is Map
-        ? (res.data['insurance_percentage'] as num?)?.toDouble()
+        ? parseNumeric(res.data['insurance_percentage'])
         : null;
     if (pct != null && pct >= 0) {
       _insurancePercentage = pct;
@@ -38,17 +37,24 @@ class PricingProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final response = await Supabase.instance.client
-          .from('pricing_config')
-          .select()
-          .eq('is_active', true)
-          .order('base_price', ascending: true);
+      // Same table the admin dashboard edits, so a price change there reaches
+      // the wizard on the next launch.
+      final res = await ApiClient.instance.get('/api/bookings/pricing');
 
-      _pricingConfigs = (response as List)
-          .map((json) => PricingConfig.fromJson(json))
-          .toList();
+      if (res.isSuccess && res.data is List) {
+        _pricingConfigs = (res.data as List)
+            .whereType<Map<String, dynamic>>()
+            .map(PricingConfig.fromJson)
+            .toList();
+      } else {
+        // Every caller falls back to a built-in price, so a failure here leaves
+        // the wizard usable rather than empty.
+        _error = res.errorMessage ?? 'Failed to load pricing';
+      }
     } catch (e) {
-      _error = 'Failed to load pricing: $e';
+      // A malformed row must never leave the wizard stuck on its spinner.
+      debugPrint('Pricing parse error: $e');
+      _error = 'Failed to load pricing';
     } finally {
       _isLoading = false;
       notifyListeners();

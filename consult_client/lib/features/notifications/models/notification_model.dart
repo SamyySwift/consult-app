@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:intl/intl.dart';
 
 class NotificationModel {
@@ -44,7 +45,7 @@ class NotificationModel {
     );
   }
 
-  factory NotificationModel.fromSupabaseMap(Map<String, dynamic> map) {
+  factory NotificationModel.fromApiMap(Map<String, dynamic> map) {
     DateTime parsedDate;
     try {
       parsedDate = map['created_at'] != null
@@ -64,19 +65,6 @@ class NotificationModel {
       isRead: map['is_read'] == true,
       createdAt: parsedDate,
     );
-  }
-
-  Map<String, dynamic> toSupabaseMap() {
-    return {
-      'id': id,
-      'user_id': userId,
-      'title': title,
-      'body': body,
-      'type': type,
-      'booking_id': bookingId,
-      'is_read': isRead,
-      'created_at': createdAt.toUtc().toIso8601String(),
-    };
   }
 
   /// Friendly human-readable relative time string
@@ -122,23 +110,23 @@ class NotificationModel {
   IconData get iconData {
     final t = title.toLowerCase();
     if (t.contains('in transit')) {
-      return Icons.local_shipping_rounded;
+      return CupertinoIcons.cube_box_fill;
     } else if (t.contains('out for delivery')) {
-      return Icons.near_me_rounded;
+      return CupertinoIcons.location_north_fill;
     } else if (t.contains('delivered')) {
-      return Icons.check_circle_rounded;
+      return CupertinoIcons.checkmark_circle_fill;
     } else if (t.contains('confirmed')) {
-      return Icons.verified_rounded;
+      return CupertinoIcons.checkmark_seal_fill;
     } else if (t.contains('driver assigned') || t.contains('assigned')) {
-      return Icons.person_pin_rounded;
+      return CupertinoIcons.person_crop_circle_fill;
     } else if (t.contains('picked up')) {
-      return Icons.fact_check_rounded;
+      return CupertinoIcons.checkmark_rectangle_fill;
     } else if (t.contains('cancelled')) {
-      return Icons.cancel_outlined;
+      return CupertinoIcons.xmark_circle_fill;
     } else if (t.contains('placed') || t.contains('received')) {
-      return Icons.inventory_2_rounded;
+      return CupertinoIcons.archivebox_fill;
     }
-    return Icons.notifications_active_rounded;
+    return CupertinoIcons.bell_fill;
   }
 
   /// Clean status tag name

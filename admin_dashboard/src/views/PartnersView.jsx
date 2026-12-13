@@ -17,6 +17,7 @@ import {
   IconTile,
   Input,
   Loading,
+  Pagination,
   SearchField,
   StatsStrip,
   TableCard,
@@ -25,6 +26,7 @@ import {
   Th,
   Toolbar,
   Tr,
+  usePagination,
 } from '../components/ui';
 
 const EMPTY_FORM = {
@@ -104,6 +106,8 @@ export function PartnersView() {
     );
   }, [partners, search]);
 
+  const pager = usePagination(filtered, { pageSize: 20, resetKey: search });
+
   const activeCount = partners.filter(p => p.is_active).length;
   const linkedDrivers = partners.reduce((sum, p) => sum + (p.driver_count || 0), 0);
 
@@ -112,9 +116,9 @@ export function PartnersView() {
   }
 
   return (
-    <div className="flex flex-col flex-1 min-h-0 px-8 pb-8 gap-5 overflow-hidden">
+    <div className="flex flex-col px-4 md:px-8 pb-6 md:pb-8 gap-5 md:flex-1 md:min-h-0 md:overflow-hidden">
       <Toolbar summary="Companies drivers work for. Active partners appear in the driver sign-up form.">
-        <SearchField value={search} onChange={setSearch} placeholder="Search partners…" className="w-64" />
+        <SearchField value={search} onChange={setSearch} placeholder="Search partners…" className="md:w-64" />
         <Button icon={Plus} onClick={() => setEditing({})}>
           Add Partner
         </Button>
@@ -143,7 +147,7 @@ export function PartnersView() {
         ]}
       />
 
-      <TableCard>
+      <TableCard ref={pager.listRef}>
         <thead>
           <tr>
             <Th>Company</Th>
@@ -162,12 +166,12 @@ export function PartnersView() {
                 : 'No partners yet. Add one so drivers can select it when they sign up.'}
             </EmptyRow>
           ) : (
-            filtered.map(partner => {
+            pager.pageItems.map(partner => {
               const expanded = expandedId === partner.id;
               return (
                 <React.Fragment key={partner.id}>
                   <Tr className={partner.is_active ? '' : 'opacity-60'}>
-                    <Td>
+                    <Td className="max-md:pb-2">
                       <div className="flex items-center gap-3">
                         <IconTile icon={Building2} size={36} iconSize={17} radius={12} />
                         <div className="min-w-0">
@@ -178,16 +182,16 @@ export function PartnersView() {
                         </div>
                       </div>
                     </Td>
-                    <Td>
+                    <Td label="Contact">
                       <div className="text-white/85">{partner.contact_name || '—'}</div>
                       <div className="text-[12px] text-white/45 mt-0.5">
                         {[partner.contact_phone, partner.contact_email].filter(Boolean).join(' · ') || '—'}
                       </div>
                     </Td>
-                    <Td className="max-w-[220px] text-[12px] text-white/60">
+                    <Td label="Address" className="md:max-w-[220px] text-[12px] text-white/60">
                       <div className="line-clamp-2">{partner.address || '—'}</div>
                     </Td>
-                    <Td>
+                    <Td label="Drivers">
                       <button
                         type="button"
                         onClick={() => setExpandedId(expanded ? null : partner.id)}
@@ -204,11 +208,11 @@ export function PartnersView() {
                         )}
                       </button>
                     </Td>
-                    <Td>
+                    <Td label="Status">
                       {partner.is_active ? <Badge tone="success" compact>Active</Badge> : <Badge compact>Inactive</Badge>}
                     </Td>
-                    <Td>
-                      <div className="flex items-center justify-end gap-2">
+                    <Td className="max-md:pt-3">
+                      <div className="flex items-center justify-end gap-2 max-md:[&>*]:flex-1">
                         <Button variant="outline" size="sm" icon={Pencil} onClick={() => setEditing(partner)}>
                           Edit
                         </Button>
@@ -223,8 +227,8 @@ export function PartnersView() {
                     </Td>
                   </Tr>
                   {expanded && (
-                    <tr className="border-b border-white/6 bg-white/3">
-                      <td colSpan={6} className="px-4 py-4">
+                    <tr className="border-b border-white/6 bg-white/3 max-md:block">
+                      <td colSpan={6} className="px-4 py-4 max-md:block">
                         <PartnerDrivers partnerId={partner.id} />
                       </td>
                     </tr>
@@ -235,6 +239,8 @@ export function PartnersView() {
           )}
         </tbody>
       </TableCard>
+
+      <Pagination {...pager} onChange={pager.setPage} noun="partners" />
 
       {editing && (
         <PartnerForm
@@ -261,7 +267,7 @@ function PartnerDrivers({ partnerId }) {
   if (!drivers) return <div className="text-[12px] text-white/55">Loading drivers…</div>;
 
   return (
-    <div className="grid grid-cols-2 xl:grid-cols-3 gap-2">
+    <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-2">
       {drivers.map(d => (
         <div
           key={d.id}
@@ -334,7 +340,7 @@ function PartnerForm({ partner, onCancel, onSaved }) {
     >
       {error && <Alert tone="error">{error}</Alert>}
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid sm:grid-cols-2 gap-4">
         <Field label="Company name *" className="col-span-2">
           <Input value={form.name} onChange={e => set('name', e.target.value)} placeholder="e.g. Swift Haulage Ltd" autoFocus />
         </Field>

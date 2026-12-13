@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:provider/provider.dart';
 import '../providers/booking_provider.dart';
 import '../models/booking_model.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/custom_button.dart';
 import '../providers/pricing_provider.dart';
 
@@ -32,16 +34,20 @@ class _Step3ServiceTypeState extends State<Step3ServiceType> {
     
     double basePrice = 75000;
     if (_selectedService == ServiceType.express) {
-      basePrice = pricingProvider.getConfigForServiceType('express')?.basePrice ?? 120000;
+      final p = pricingProvider.getConfigForServiceType('express')?.basePrice;
+      basePrice = (p != null && p > 0) ? p : 120000;
     } else if (_selectedService == ServiceType.whiteGlove) {
-      basePrice = pricingProvider.getConfigForServiceType('whiteGlove')?.basePrice ?? 200000;
+      final p = pricingProvider.getConfigForServiceType('whiteGlove')?.basePrice;
+      basePrice = (p != null && p > 0) ? p : 200000;
     } else {
-      basePrice = standardConfig?.basePrice ?? 75000;
+      final p = standardConfig?.basePrice;
+      basePrice = (p != null && p > 0) ? p : 75000;
     }
     
     double enclosedAddon = 0;
     if (_selectedMode == TransportMode.enclosed) {
-      enclosedAddon = standardConfig?.enclosedAddon ?? 30000;
+      final addon = standardConfig?.enclosedAddon;
+      enclosedAddon = (addon != null && addon > 0) ? addon : 30000;
     }
 
     context.read<BookingProvider>()
@@ -55,16 +61,16 @@ class _Step3ServiceTypeState extends State<Step3ServiceType> {
     final pricingProvider = context.watch<PricingProvider>();
     
     if (pricingProvider.isLoading) {
-      return Center(child: CircularProgressIndicator());
+      return const Center(child: CircularProgressIndicator());
     }
 
     return SingleChildScrollView(
-      padding: EdgeInsets.all(24),
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 48),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _SectionHeader(
-            icon: Icons.local_shipping_rounded,
+            icon: CupertinoIcons.cube_box_fill,
             title: 'Service Type',
             subtitle: 'Choose the shipping speed and transport method',
           ),
@@ -103,12 +109,15 @@ class _Step3ServiceTypeState extends State<Step3ServiceType> {
                       ),
                       child: Icon(opt.icon, color: isSelected ? context.colors.accent : context.colors.textSecondary, size: 24),
                     ),
-                    SizedBox(width: 14),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
+                          Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 6,
+                            runSpacing: 4,
                             children: [
                               Text(
                                 opt.name,
@@ -118,25 +127,23 @@ class _Step3ServiceTypeState extends State<Step3ServiceType> {
                                   color: isSelected ? context.colors.accent : context.colors.textPrimary,
                                 ),
                               ),
-                              if (opt.badge != null) ...[
-                                SizedBox(width: 8),
+                              if (opt.badge != null)
                                 Container(
-                                  padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                                   decoration: BoxDecoration(
                                     color: opt.badgeColor,
                                     borderRadius: BorderRadius.circular(20),
                                   ),
                                   child: Text(
                                     opt.badge!,
-                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white),
+                                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Colors.white),
                                   ),
                                 ),
-                              ],
                             ],
                           ),
-                          SizedBox(height: 4),
+                          const SizedBox(height: 4),
                           Text(opt.subtitle, style: TextStyle(fontSize: 12, color: context.colors.textSecondary)),
-                          SizedBox(height: 4),
+                          const SizedBox(height: 4),
                           Text(
                             opt.eta,
                             style: TextStyle(fontSize: 11, color: context.colors.textLight),
@@ -144,20 +151,31 @@ class _Step3ServiceTypeState extends State<Step3ServiceType> {
                         ],
                       ),
                     ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          '₦${opt.price.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{3})(?=\d)'), (m) => '${m[1]},')}',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: isSelected ? context.colors.accent : context.colors.textPrimary,
+                    const SizedBox(width: 8),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 115),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              formatNaira(opt.price),
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: isSelected ? context.colors.accent : context.colors.textPrimary,
+                              ),
+                            ),
                           ),
-                        ),
-                        if (isSelected)
-                          Icon(Icons.check_circle_rounded, color: context.colors.accent, size: 20),
-                      ],
+                          if (isSelected) ...[
+                            const SizedBox(height: 4),
+                            Icon(CupertinoIcons.checkmark_circle_fill, color: context.colors.accent, size: 18),
+                          ],
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -165,37 +183,43 @@ class _Step3ServiceTypeState extends State<Step3ServiceType> {
             );
           }),
 
-          SizedBox(height: 24),
+          const SizedBox(height: 24),
 
           Text('Transport Method', style: _labelStyle(context)),
-          SizedBox(height: 12),
+          const SizedBox(height: 12),
 
-          Row(
-            children: [
-              _TransportChip(
-                label: 'Open Transport',
-                icon: Icons.directions_car_rounded,
-                description: 'Standard method, vehicle exposed',
-                isSelected: _selectedMode == TransportMode.open,
-                extraCost: 0,
-                onTap: () => setState(() => _selectedMode = TransportMode.open),
-              ),
-              SizedBox(width: 12),
-              _TransportChip(
-                label: 'Enclosed Transport',
-                icon: Icons.garage_rounded,
-                description: 'Protected container, maximum safety',
-                isSelected: _selectedMode == TransportMode.enclosed,
-                extraCost: pricingProvider.getConfigForServiceType('standard')?.enclosedAddon ?? 30000,
-                onTap: () => setState(() => _selectedMode = TransportMode.enclosed),
-              ),
-            ],
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _TransportChip(
+                  label: 'Open Transport',
+                  icon: CupertinoIcons.car_fill,
+                  description: 'Standard method, vehicle exposed',
+                  isSelected: _selectedMode == TransportMode.open,
+                  extraCost: 0,
+                  onTap: () => setState(() => _selectedMode = TransportMode.open),
+                ),
+                const SizedBox(width: 12),
+                _TransportChip(
+                  label: 'Enclosed Transport',
+                  icon: CupertinoIcons.archivebox_fill,
+                  description: 'Protected container, maximum safety',
+                  isSelected: _selectedMode == TransportMode.enclosed,
+                  extraCost: () {
+                    final addon = pricingProvider.getConfigForServiceType('standard')?.enclosedAddon;
+                    return (addon != null && addon > 0) ? addon : 30000.0;
+                  }(),
+                  onTap: () => setState(() => _selectedMode = TransportMode.enclosed),
+                ),
+              ],
+            ),
           ),
 
-          SizedBox(height: 32),
+          const SizedBox(height: 32),
 
           CustomButton(label: 'Continue', onPressed: () => _submit(context)),
-          SizedBox(height: 24),
+          const SizedBox(height: 24),
         ],
       ),
     );
@@ -207,14 +231,29 @@ TextStyle _labelStyle(BuildContext context) => TextStyle(fontSize: 14, fontWeigh
 List<_ServiceOption> _serviceOptions(BuildContext context) {
   final pricingProvider = context.read<PricingProvider>();
   
+  final standardPrice = () {
+    final p = pricingProvider.getConfigForServiceType('standard')?.basePrice;
+    return (p != null && p > 0) ? p : 75000.0;
+  }();
+
+  final expressPrice = () {
+    final p = pricingProvider.getConfigForServiceType('express')?.basePrice;
+    return (p != null && p > 0) ? p : 120000.0;
+  }();
+
+  final whiteGlovePrice = () {
+    final p = pricingProvider.getConfigForServiceType('whiteGlove')?.basePrice;
+    return (p != null && p > 0) ? p : 200000.0;
+  }();
+
   return [
     _ServiceOption(
       type: ServiceType.standard,
       name: 'Standard',
       subtitle: 'Reliable delivery at the best price',
       eta: '5–7 business days',
-      icon: Icons.directions_car_rounded,
-      price: pricingProvider.getConfigForServiceType('standard')?.basePrice ?? 75000,
+      icon: CupertinoIcons.car_fill,
+      price: standardPrice,
       badge: null,
       badgeColor: null,
     ),
@@ -223,8 +262,8 @@ List<_ServiceOption> _serviceOptions(BuildContext context) {
       name: 'Express',
       subtitle: 'Faster delivery with priority handling',
       eta: '2–3 business days',
-      icon: Icons.flash_on_rounded,
-      price: pricingProvider.getConfigForServiceType('express')?.basePrice ?? 120000,
+      icon: CupertinoIcons.bolt_fill,
+      price: expressPrice,
       badge: 'POPULAR',
       badgeColor: context.colors.accent,
     ),
@@ -233,10 +272,10 @@ List<_ServiceOption> _serviceOptions(BuildContext context) {
       name: 'White Glove',
       subtitle: 'Premium door-to-door, full inspection',
       eta: '1–2 business days',
-      icon: Icons.star_rounded,
-      price: pricingProvider.getConfigForServiceType('whiteGlove')?.basePrice ?? 200000,
+      icon: CupertinoIcons.star_fill,
+      price: whiteGlovePrice,
       badge: 'PREMIUM',
-      badgeColor: Color(0xFF8B5CF6),
+      badgeColor: const Color(0xFF8B5CF6),
     ),
   ];
 }
@@ -286,8 +325,8 @@ class _TransportChip extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         child: AnimatedContainer(
-          duration: Duration(milliseconds: 200),
-          padding: EdgeInsets.all(14),
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: isSelected ? context.colors.accent.withValues(alpha: 0.05) : context.colors.surface,
             borderRadius: BorderRadius.circular(16),
@@ -297,35 +336,49 @@ class _TransportChip extends StatelessWidget {
             ),
           ),
           child: Column(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Icon(icon, color: isSelected ? context.colors.accent : context.colors.textSecondary, size: 28),
-              SizedBox(height: 8),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: isSelected ? context.colors.accent : context.colors.textPrimary,
-                ),
+              Column(
+                children: [
+                  Icon(icon, color: isSelected ? context.colors.accent : context.colors.textSecondary, size: 28),
+                  const SizedBox(height: 8),
+                  Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: isSelected ? context.colors.accent : context.colors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    description,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 11, color: context.colors.textSecondary),
+                  ),
+                ],
               ),
-              SizedBox(height: 4),
-              Text(
-                description,
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 11, color: context.colors.textSecondary),
+              const SizedBox(height: 8),
+              Column(
+                children: [
+                  if (extraCost > 0)
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '+${formatNaira(extraCost)}',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: context.colors.accent),
+                      ),
+                    )
+                  else
+                    const SizedBox(height: 14),
+                  const SizedBox(height: 6),
+                  if (isSelected)
+                    Icon(CupertinoIcons.checkmark_circle_fill, color: context.colors.accent, size: 18)
+                  else
+                    const SizedBox(height: 18),
+                ],
               ),
-              if (extraCost > 0) ...[
-                SizedBox(height: 6),
-                Text(
-                  '+₦${(extraCost / 1000).round()}K',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.colors.accent),
-                ),
-              ],
-              if (isSelected) ...[
-                SizedBox(height: 6),
-                Icon(Icons.check_circle_rounded, color: context.colors.accent, size: 18),
-              ],
             ],
           ),
         ),

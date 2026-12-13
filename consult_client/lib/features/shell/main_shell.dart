@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -43,21 +44,33 @@ class _MainShellState extends State<MainShell> {
     final shell = widget.navigationShell;
     final colors = context.colors;
 
-    return Scaffold(
-      backgroundColor: colors.background,
-      // Tabs scroll under the floating glass nav; each adds bottom padding
-      // from MediaQuery so its last item clears it.
-      extendBody: true,
-      body: shell,
-      bottomNavigationBar: _GlassNavBar(
-        selectedIndex: shell.currentIndex,
-        // Re-tapping the current tab returns it to its root.
-        onSelect: (i) =>
-            shell.goBranch(i, initialLocation: i == shell.currentIndex),
+    // Track puts a full-screen GoogleMap behind the glass. Backdrop blur over
+    // a platform view makes the engine read the native surface back every
+    // frame, which stalls the whole app, so blurring is switched off for the
+    // whole shell - nav bar included - while that tab is showing.
+    final overMap = shell.currentIndex == _trackTabIndex;
+
+    return GlassBlurScope(
+      enabled: !overMap,
+      child: Scaffold(
+        backgroundColor: colors.background,
+        // Tabs scroll under the floating glass nav; each adds bottom padding
+        // from MediaQuery so its last item clears it.
+        extendBody: true,
+        body: shell,
+        bottomNavigationBar: _GlassNavBar(
+          selectedIndex: shell.currentIndex,
+          // Re-tapping the current tab returns it to its root.
+          onSelect: (i) =>
+              shell.goBranch(i, initialLocation: i == shell.currentIndex),
+        ),
       ),
     );
   }
 }
+
+/// Position of the Track tab in [_GlassNavBar._items].
+const int _trackTabIndex = 2;
 
 class _NavItem {
   final IconData icon;
@@ -75,11 +88,11 @@ class _GlassNavBar extends StatelessWidget {
   const _GlassNavBar({required this.selectedIndex, required this.onSelect});
 
   static const _items = [
-    _NavItem(Icons.home_outlined, Icons.home_rounded, 'Home'),
-    _NavItem(Icons.list_alt_outlined, Icons.list_alt_rounded, 'Bookings'),
-    _NavItem(Icons.my_location_outlined, Icons.my_location_rounded, 'Track'),
-    _NavItem(Icons.credit_card_outlined, Icons.credit_card_rounded, 'Payments'),
-    _NavItem(Icons.person_outline_rounded, Icons.person_rounded, 'Profile'),
+    _NavItem(CupertinoIcons.house_fill, CupertinoIcons.house_fill, 'Home'),
+    _NavItem(CupertinoIcons.square_list_fill, CupertinoIcons.square_list_fill, 'Bookings'),
+    _NavItem(CupertinoIcons.location_fill, CupertinoIcons.location_fill, 'Track'),
+    _NavItem(CupertinoIcons.creditcard_fill, CupertinoIcons.creditcard_fill, 'Payments'),
+    _NavItem(CupertinoIcons.person_fill, CupertinoIcons.person_fill, 'Profile'),
   ];
 
   @override

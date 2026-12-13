@@ -2,6 +2,8 @@ import { Router, Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { pool } from '../db';
+import { withoutBookingMedia } from '../bookingMedia';
+import { OPEN_BOOKING_STATUSES, TRACKABLE_BOOKING_STATUSES } from '../bookingScope';
 import { notifyBookingStatus } from '../services/bookingNotifications';
 import { sendOtpEmail } from '../services/email';
 import { uploadBufferOrBase64 } from './upload';
@@ -484,7 +486,8 @@ driverRouter.get('/jobs', async (req: Request, res: Response): Promise<void> => 
              u.first_name as client_first_name, 
              u.last_name as client_last_name, 
              u.phone as client_phone,
-             u.email as client_email
+             u.email as client_email,
+             u.avatar_url as client_avatar
       FROM public.bookings b
       LEFT JOIN public.users u ON b.user_id = u.id
     `;
@@ -493,9 +496,14 @@ driverRouter.get('/jobs', async (req: Request, res: Response): Promise<void> => 
     if (driverId) {
       query += ` WHERE b.driver_id = $1`;
       params.push(driverId);
+      if (req.query.scope === 'open') {
+        query += ` AND b.status = ANY($2)`;
+        params.push(OPEN_BOOKING_STATUSES);
+      }
     } else {
       // If no driver specified, show active bookings
-      query += ` WHERE b.status IN ('pending', 'assigned', 'confirmed', 'pickedUp', 'picked_up', 'inTransit', 'in_transit')`;
+      query += ` WHERE b.status = ANY($1)`;
+      params.push(OPEN_BOOKING_STATUSES);
     }
 
     query += ` ORDER BY b.created_at DESC`;
@@ -504,14 +512,21 @@ driverRouter.get('/jobs', async (req: Request, res: Response): Promise<void> => 
     
     // Add client profiles structure for Flutter compatibility
     const jobs = result.rows.map(row => {
-      const clientFullName = [row.client_first_name, row.client_last_name].filter(Boolean).join(' ') || 'Client';
+      // A job the admin entered has no account to join, so the contact it
+      // was booked with stands in - the driver still has someone to call
+      const clientFullName =
+        [row.client_first_name, row.client_last_name].filter(Boolean).join(' ') ||
+        row.contact_name ||
+        'Client';
       return {
-        ...row,
+        ...withoutBookingMedia(row),
         client_name: clientFullName,
+        client_avatar: row.client_avatar || null,
         profiles: {
           full_name: clientFullName,
-          phone: row.client_phone || '',
-          email: row.client_email || '',
+          phone: row.client_phone || row.contact_phone || '',
+          email: row.client_email || row.contact_email || '',
+          avatar_url: row.client_avatar || null,
         },
       };
     });
@@ -543,6 +558,9 @@ driverRouter.post('/jobs/:id/accept', async (req: Request, res: Response): Promi
       res.status(404).json({ error: 'Job not found or not assigned to you' });
       return;
     }
+
+    // The client is waiting to hear that someone is coming for their vehicle
+    void notifyBookingStatus(result.rows[0].id, result.rows[0].status);
 
     res.json({ success: true, job: result.rows[0] });
   } catch (err: any) {
@@ -650,54 +668,61 @@ driverRouter.post('/location', async (req: Request, res: Response): Promise<void
   const etaS = finiteOrUndefined(req.body.eta_s);
   const remainingM = finiteOrUndefined(req.body.remaining_m);
 
-  // A driver can carry several vehicles, so the app sends every active job.
-  // Older app builds send a single jobId (whose ETA, if any, is for that job).
-  const rawIds: unknown[] = Array.isArray(req.body.jobIds) ? req.body.jobIds : jobId ? [jobId] : [];
-  const jobIds = [...new Set(rawIds.map((id) => String(id)).filter(Boolean))].slice(0, 20);
+  // Which job the ETA belongs to, if the driver is navigating. Older builds
+  // send a bare jobId and that is the one they were navigating to.
   const navJobId =
-    req.body.navJobId != null ? String(req.body.navJobId) : Array.isArray(req.body.jobIds) ? undefined : jobId ? String(jobId) : undefined;
+    req.body.navJobId != null
+      ? String(req.body.navJobId)
+      : Array.isArray(req.body.jobIds)
+        ? undefined
+        : jobId
+          ? String(jobId)
+          : undefined;
 
   if (lat == null || lng == null) {
     res.status(400).json({ error: 'Latitude and longitude are required' });
     return;
   }
-  if (jobIds.length > 0 && !driverId) {
+  if (!driverId) {
     res.status(401).json({ error: 'Driver not identified' });
     return;
   }
 
   try {
-    if (driverId) {
-      await pool.query(
-        `UPDATE public.users SET current_lat = $1, current_lng = $2, updated_at = NOW() WHERE id = $3`,
-        [lat, lng, driverId]
-      );
-    }
+    await pool.query(
+      `UPDATE public.users SET current_lat = $1, current_lng = $2, updated_at = NOW() WHERE id = $3`,
+      [lat, lng, driverId]
+    );
 
-    if (jobIds.length > 0) {
-      // Only the driver's own bookings: the position is shown to those clients
-      const updated = await pool.query(
-        `UPDATE public.bookings
-         SET driver_lat = $1, driver_lng = $2, driver_location_at = NOW(), updated_at = NOW()
-         WHERE id::text = ANY($3::text[]) AND driver_id::text = $4
-         RETURNING id`,
-        [lat, lng, jobIds, String(driverId)]
-      );
+    // Every booking this driver is carrying or on the way to collect, worked
+    // out here rather than taken from the request. A truck holds several
+    // clients' vehicles at once and each of them is entitled to watch it move,
+    // so navigating to one stop must not blank the map for the others.
+    // Deriving the list server-side also covers drivers still on an older
+    // build, which reported only the jobs it considered active and left the
+    // rest of their clients staring at an empty map.
+    const updated = await pool.query(
+      `UPDATE public.bookings
+       SET driver_lat = $1, driver_lng = $2, driver_location_at = NOW(), updated_at = NOW()
+       WHERE driver_id::text = $3 AND status = ANY($4::text[])
+       RETURNING id`,
+      [lat, lng, String(driverId), TRACKABLE_BOOKING_STATUSES]
+    );
 
-      const motion = {
-        heading: heading != null && heading >= 0 && heading <= 360 ? heading : undefined,
-        speed: speed != null && speed >= 0 ? speed : undefined,
-      };
-      for (const row of updated.rows) {
-        const id = String(row.id);
-        const isNavTarget = id === navJobId;
-        broadcastDriverLocation(id, Number(lat), Number(lng), {
-          ...motion,
-          // Time and distance left only describe the stop being navigated to
-          etaS: isNavTarget && etaS != null && etaS >= 0 ? etaS : undefined,
-          remainingM: isNavTarget && remainingM != null && remainingM >= 0 ? remainingM : undefined,
-        });
-      }
+    const motion = {
+      heading: heading != null && heading >= 0 && heading <= 360 ? heading : undefined,
+      speed: speed != null && speed >= 0 ? speed : undefined,
+    };
+    for (const row of updated.rows) {
+      const id = String(row.id);
+      const isNavTarget = id === navJobId;
+      broadcastDriverLocation(id, Number(lat), Number(lng), {
+        ...motion,
+        // Time and distance left describe only the stop being navigated to.
+        // Showing another client's ETA would be worse than showing none.
+        etaS: isNavTarget && etaS != null && etaS >= 0 ? etaS : undefined,
+        remainingM: isNavTarget && remainingM != null && remainingM >= 0 ? remainingM : undefined,
+      });
     }
 
     res.json({ success: true });

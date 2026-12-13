@@ -933,23 +933,51 @@ class _JobSheet extends StatelessWidget {
                 // Customer
                 Row(
                   children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: DriverColors.accent.withValues(alpha: 0.12),
-                      ),
-                      child: Text(
-                        job.customerName?.substring(0, 1).toUpperCase() ?? 'C',
-                        style: const TextStyle(
-                          color: DriverColors.accentLight,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 18,
+                    if (job.customerAvatar != null && job.customerAvatar!.trim().isNotEmpty)
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(24),
+                        child: Image.network(
+                          job.customerAvatar!,
+                          width: 48,
+                          height: 48,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) => Container(
+                            width: 48,
+                            height: 48,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: DriverColors.accent.withValues(alpha: 0.12),
+                            ),
+                            child: Text(
+                              job.customerName?.substring(0, 1).toUpperCase() ?? 'C',
+                              style: const TextStyle(
+                                color: DriverColors.accentLight,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 18,
+                              ),
+                            ),
+                          ),
+                        ),
+                      )
+                    else
+                      Container(
+                        width: 48,
+                        height: 48,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: DriverColors.accent.withValues(alpha: 0.12),
+                        ),
+                        child: Text(
+                          job.customerName?.substring(0, 1).toUpperCase() ?? 'C',
+                          style: const TextStyle(
+                            color: DriverColors.accentLight,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 18,
+                          ),
                         ),
                       ),
-                    ),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(

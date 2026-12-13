@@ -2,26 +2,35 @@ import { useId } from 'react';
 import { SurfaceCard } from './SurfaceCard';
 import { useElementSize } from './hooks';
 
-/** One card of numbers in columns split by short dividers (client profile stats). */
+/**
+ * One card of numbers in columns split by short dividers (client profile stats).
+ * Phones get two columns, with an odd last item spanning the row.
+ */
 export function StatsStrip({ items, className = '' }) {
+  const oddLast = items.length % 2 === 1;
   return (
     <SurfaceCard
-      className={`grid py-[18px] shrink-0 ${className}`}
-      style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}
+      className={`grid grid-cols-2 gap-y-4 md:gap-y-0 md:grid-cols-(--stat-cols) py-[18px] shrink-0 ${className}`}
+      style={{ '--stat-cols': `repeat(${items.length}, minmax(0, 1fr))` }}
     >
-      {items.map((item, i) => (
-        <div
-          key={item.label}
-          className={`relative flex flex-col items-center gap-1 px-4 text-center min-w-0 ${
-            i > 0 ? 'before:absolute before:left-0 before:top-1/2 before:-translate-y-1/2 before:h-8 before:w-px before:bg-white/8' : ''
-          }`}
-        >
-          <div className={`text-[24px] font-extrabold leading-tight tabular-nums truncate max-w-full ${item.tone ?? 'text-white'}`}>
-            {item.value}
+      {items.map((item, i) => {
+        const spans = oddLast && i === items.length - 1;
+        // Divider before every column on desktop; on phones only before the right-hand one
+        const divider = i === 0 ? 'before:hidden' : i % 2 === 1 ? '' : 'max-md:before:hidden';
+        return (
+          <div
+            key={item.label}
+            className={`relative flex flex-col items-center gap-1 px-2 md:px-4 text-center min-w-0 before:absolute before:left-0 before:top-1/2 before:-translate-y-1/2 before:h-8 before:w-px before:bg-white/8 ${divider} ${
+              spans ? 'max-md:col-span-2' : ''
+            }`}
+          >
+            <div className={`text-[22px] md:text-[24px] font-extrabold leading-tight tabular-nums truncate max-w-full ${item.tone ?? 'text-white'}`}>
+              {item.value}
+            </div>
+            <div className="text-[12px] text-white/50 truncate max-w-full">{item.label}</div>
           </div>
-          <div className="text-[12px] text-white/50 truncate max-w-full">{item.label}</div>
-        </div>
-      ))}
+        );
+      })}
     </SurfaceCard>
   );
 }
@@ -72,7 +81,7 @@ function StatPill({ icon: Icon, value, label, progress }) {
   );
 }
 
-/** Pill-shaped track with a green arc running clockwise from the top centre. */
+/** Pill-shaped track with a accent arc running clockwise from the top centre. */
 function ProgressRim({ width: w, height: h, progress }) {
   const id = `rim${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   if (!w || !h) return null;
@@ -96,12 +105,12 @@ function ProgressRim({ width: w, height: h, progress }) {
           aria-hidden
           width={w}
           height={h}
-          className="absolute inset-0 pointer-events-none overflow-visible drop-shadow-[0_0_4px_rgb(105_240_174/0.55)]"
+          className="absolute inset-0 pointer-events-none overflow-visible drop-shadow-[0_0_4px_rgb(255_138_92/0.55)]"
         >
           <defs>
             <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stopColor="#69F0AE" />
-              <stop offset="1" stopColor="#00C853" />
+              <stop offset="0" stopColor="#FF8A5C" />
+              <stop offset="1" stopColor="#FF5A1F" />
             </linearGradient>
           </defs>
           <path
@@ -149,7 +158,7 @@ function Bracket({ width: w, count }) {
 export function SegmentProgressBar({ total, filled, error = false }) {
   const lit = error
     ? 'bg-error shadow-[0_0_6px_rgb(255_82_82/0.35)]'
-    : 'bg-accent shadow-[0_0_6px_rgb(0_200_83/0.35)]';
+    : 'bg-accent shadow-[0_0_6px_rgb(255_90_31/0.35)]';
   return (
     <div className="flex gap-1.5" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={filled}>
       {Array.from({ length: total }, (_, i) => (

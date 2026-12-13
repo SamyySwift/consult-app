@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter_animate/flutter_animate.dart';
 import '../../../core/utils/motion.dart';
 import '../../../core/constants/app_constants.dart';
@@ -61,6 +62,7 @@ class AuthSheetLayout extends StatelessWidget {
                         height: screen.height * heroHeight,
                         child: Image.network(
                           AppConstants.heroImageUrl,
+                          cacheWidth: 1200,
                           fit: BoxFit.cover,
                           alignment: const Alignment(0.15, 0),
                           errorBuilder: (_, _, _) => const SizedBox.shrink(),
@@ -101,7 +103,7 @@ class AuthSheetLayout extends StatelessWidget {
               top: topInset + 16,
               left: 20,
               child: GlassIconButton(
-                icon: Icons.chevron_left_rounded,
+                icon: CupertinoIcons.chevron_left,
                 semanticLabel: 'Back',
                 onTap: onBack,
               ),

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../models/vehicle_document_model.dart';
@@ -17,7 +18,7 @@ class ProofOfHandoverDocumentView extends StatelessWidget {
         title: const Text('Proof of Handover (POD)', style: TextStyle(fontSize: 16)),
         actions: [
           IconButton(
-            icon: const Icon(Icons.share_rounded),
+            icon: const Icon(CupertinoIcons.square_arrow_up_fill),
             onPressed: () {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(content: Text('Preparing certificate for sharing...')),
@@ -131,7 +132,7 @@ class ProofOfHandoverDocumentView extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(child: _InfoLabel('LOGISTICS CAPTAIN', document.driverName)),
-                      Expanded(child: _InfoLabel('DRIVER PHONE', document.driverPhone)),
+                      Expanded(child: _InfoLabel('SUPPORT LINE', document.dispatchPhone)),
                     ],
                   ),
                   const SizedBox(height: 32),
@@ -312,7 +313,7 @@ class _CheckItem extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(
-            isChecked ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
+            isChecked ? CupertinoIcons.checkmark_square_fill : CupertinoIcons.square,
             color: isChecked ? Colors.green.shade700 : Colors.black26,
             size: 20,
           ),

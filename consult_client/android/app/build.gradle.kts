@@ -12,20 +12,32 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Push notifications. Drop the Firebase project's google-services.json into
+// android/app/ to switch device push on; until then the app builds and runs
+// without it, with in-app notifications only.
+if (project.file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+} else {
+    logger.lifecycle("android/app/google-services.json is missing; building without Firebase push.")
+}
+
 android {
-    namespace = "com.carpitalconsult.consultlogistics"
+    namespace = "com.fullspeedlogisticsng.client"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // flutter_local_notifications needs the java.time backport to build
+        // on the minSdk this app supports.
+        isCoreLibraryDesugaringEnabled = true
     }
 
     defaultConfig {
         // Matches the iOS bundle ID. Google Maps API keys are restricted to it,
         // so changing it means updating the key restrictions too.
-        applicationId = "com.carpitalconsult.consultlogistics"
+        applicationId = "com.fullspeedlogisticsng.client"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -53,4 +65,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }

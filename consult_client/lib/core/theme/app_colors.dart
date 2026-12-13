@@ -141,8 +141,8 @@ class AppThemeColors extends ThemeExtension<AppThemeColors> {
   /// Light theme — kept for system-level compatibility but the app forces dark.
   static const AppThemeColors light = AppThemeColors(
     primary: Color(0xFF0A1628), // Deep Navy
-    accent: Color(0xFF00C853), // Tesla Green
-    accentLight: Color(0xFF69F0AE),
+    accent: Color(0xFFFF5A1F), // Full Speed orange — the logo mark
+    accentLight: Color(0xFFFF8A5C),
     background: Color(0xFFF8FAFC),
     surface: Color(0xFFFFFFFF),
     surfaceVariant: Color(0xFFF1F5F9),
@@ -168,7 +168,7 @@ class AppThemeColors extends ThemeExtension<AppThemeColors> {
     accentGradient: LinearGradient(
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
-      colors: [Color(0xFF00C853), Color(0xFF69F0AE)],
+      colors: [Color(0xFFFF5A1F), Color(0xFFFF8A5C)],
     ),
     heroGradient: LinearGradient(
       begin: Alignment.topCenter,
@@ -177,11 +177,11 @@ class AppThemeColors extends ThemeExtension<AppThemeColors> {
     ),
   );
 
-  /// Dark theme — Tesla-inspired: true black, charcoal surfaces, vivid green accents.
+  /// Dark theme — true black, charcoal surfaces, vivid orange accents from the logo.
   static const AppThemeColors dark = AppThemeColors(
     primary: Color(0xFF000000), // True black — default background
-    accent: Color(0xFF00C853), // Tesla vivid green
-    accentLight: Color(0xFF69F0AE), // Lighter green glow
+    accent: Color(0xFFFF5A1F), // Full Speed vivid orange
+    accentLight: Color(0xFFFF8A5C), // Lighter orange glow
     background: Color(0xFF000000), // Pure black
     surface: Color(0xFF151515), // Elevated card surface (Tesla charcoal)
     surfaceVariant: Color(0xFF1E1E1E), // Slightly lighter for inputs / variants
@@ -189,7 +189,7 @@ class AppThemeColors extends ThemeExtension<AppThemeColors> {
     textSecondary: Color(0xFF9E9E9E),
     textLight: Color(0xFF8A8A8A), // 6.1:1 on black; #616161 was 3.4:1
     textOnDark: Color(0xFFFFFFFF),
-    success: Color(0xFF00C853), // Green = success too
+    success: Color(0xFF00C853), // Green stays for success — accent is orange
     successLight: Color(0xFF1A3A2A), // Dark green tint for backgrounds
     warning: Color(0xFFFFC107),
     warningLight: Color(0xFF2A220A),
@@ -207,7 +207,7 @@ class AppThemeColors extends ThemeExtension<AppThemeColors> {
     accentGradient: LinearGradient(
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
-      colors: [Color(0xFF00C853), Color(0xFF69F0AE)],
+      colors: [Color(0xFFFF5A1F), Color(0xFFFF8A5C)],
     ),
     heroGradient: LinearGradient(
       begin: Alignment.topCenter,

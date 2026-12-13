@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -55,11 +56,11 @@ class _ThousandsSeparatorFormatter extends TextInputFormatter {
 }
 
 const _vehicleTypes = [
-  (VehicleType.sedan, 'Sedan', Icons.directions_car_rounded),
-  (VehicleType.suv, 'SUV', Icons.car_rental_rounded),
-  (VehicleType.truck, 'Truck', Icons.local_shipping_rounded),
-  (VehicleType.van, 'Van', Icons.airport_shuttle_rounded),
-  (VehicleType.motorcycle, 'Motorcycle', Icons.two_wheeler_rounded),
+  (VehicleType.sedan, 'Sedan', CupertinoIcons.car_fill),
+  (VehicleType.suv, 'SUV', CupertinoIcons.car_fill),
+  (VehicleType.truck, 'Truck', CupertinoIcons.cube_box_fill),
+  (VehicleType.van, 'Van', CupertinoIcons.bus),
+  (VehicleType.motorcycle, 'Motorcycle', CupertinoIcons.sportscourt_fill),
 ];
 
 class Step1VehicleDetails extends StatefulWidget {
@@ -144,7 +145,7 @@ class _Step1VehicleDetailsState extends State<Step1VehicleDetails> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _SectionHeader(
-              icon: Icons.directions_car_rounded,
+              icon: CupertinoIcons.car_fill,
               title: 'Vehicle Details',
               subtitle: 'Tell us about the vehicle being transported',
             ),

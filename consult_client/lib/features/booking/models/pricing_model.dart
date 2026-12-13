@@ -1,3 +1,11 @@
+/// Postgres returns NUMERIC columns as strings, so money fields arrive from the
+/// API as either a number or a string.
+double? parseNumeric(dynamic value) {
+  if (value is num) return value.toDouble();
+  if (value is String) return double.tryParse(value);
+  return null;
+}
+
 class PricingConfig {
   final String id;
   final String serviceType;
@@ -17,12 +25,12 @@ class PricingConfig {
 
   factory PricingConfig.fromJson(Map<String, dynamic> json) {
     return PricingConfig(
-      id: json['id'] ?? '',
+      id: json['id']?.toString() ?? '',
       serviceType: json['service_type'] ?? '',
       name: json['name'] ?? '',
-      basePrice: (json['base_price'] as num?)?.toDouble() ?? 0,
-      enclosedAddon: (json['enclosed_addon'] as num?)?.toDouble() ?? 0,
-      insuranceRate: (json['insurance_rate'] as num?)?.toDouble() ?? 0,
+      basePrice: parseNumeric(json['base_price']) ?? 0,
+      enclosedAddon: parseNumeric(json['enclosed_addon']) ?? 0,
+      insuranceRate: parseNumeric(json['insurance_rate']) ?? 0,
     );
   }
 }

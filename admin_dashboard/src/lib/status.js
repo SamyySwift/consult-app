@@ -9,6 +9,7 @@ export const STATUS = {
   confirmed: { label: 'Confirmed',  tone: 'info',    stage: 1 },
   pickedUp:  { label: 'Picked Up',  tone: 'info',    stage: 2 },
   inTransit: { label: 'In Transit', tone: 'live',    stage: 3 },
+  outForDelivery: { label: 'Out for Delivery', tone: 'live', stage: 4 },
   completed: { label: 'Delivered',  tone: 'success', stage: 5 },
   cancelled: { label: 'Cancelled',  tone: 'error',   stage: 0 },
 };
@@ -28,14 +29,15 @@ export const TONES = {
 };
 
 /** A driver has accepted the job and is heading to, or carrying, the vehicle. */
-export const ACTIVE = ['confirmed', 'pickedUp', 'inTransit'];
+export const ACTIVE = ['confirmed', 'pickedUp', 'inTransit', 'outForDelivery'];
 
 /** Waiting for a driver to be assigned or to accept. */
 export const AWAITING = ['pending', 'assigned'];
 
 /** Driver markers on the live map, keyed by the job's status. */
 export const MAP_LOOK = {
-  inTransit: { label: 'In transit',        fill: 'linear-gradient(135deg, #00C853, #69F0AE)', dot: '#00C853', ink: '#000000' },
+  outForDelivery: { label: 'Out for delivery', fill: 'linear-gradient(135deg, #FF5A1F, #FFC107)', dot: '#FFC107', ink: '#000000' },
+  inTransit: { label: 'In transit',        fill: 'linear-gradient(135deg, #FF5A1F, #FF8A5C)', dot: '#FF5A1F', ink: '#000000' },
   pickedUp:  { label: 'Picked up',         fill: '#448AFF', dot: '#448AFF', ink: '#FFFFFF' },
   confirmed: { label: 'Heading to pickup', fill: '#FFFFFF', dot: '#FFFFFF', ink: '#000000' },
 };

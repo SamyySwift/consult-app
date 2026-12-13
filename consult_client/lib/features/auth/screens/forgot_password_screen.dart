@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:go_router/go_router.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../../../core/utils/motion.dart';
@@ -57,7 +58,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     children: [
                       IconButton(
                         icon: Icon(
-                          Icons.arrow_back_rounded,
+                          CupertinoIcons.arrow_left,
                           color: Colors.white,
                         ),
                         onPressed: () => context.go(AppConstants.routeLogin),
@@ -75,7 +76,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
-                      Icons.lock_reset_rounded,
+                      CupertinoIcons.lock_rotation,
                       size: 40,
                       color: Colors.white,
                     ),
@@ -163,14 +164,14 @@ class _FormView extends StatelessWidget {
             validator: AppValidators.validateEmail,
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.done,
-            prefixIcon: Icon(Icons.mail_outline_rounded),
+            prefixIcon: Icon(CupertinoIcons.envelope_fill),
           ),
           SizedBox(height: 24),
           CustomButton(
             label: 'Send Reset Link',
             isLoading: isLoading,
             onPressed: isLoading ? null : onSubmit,
-            icon: Icon(Icons.send_rounded, color: Colors.black, size: 18),
+            icon: Icon(CupertinoIcons.paperplane_fill, color: Colors.black, size: 18),
           ),
         ],
       ),
@@ -194,7 +195,7 @@ class _SuccessView extends StatelessWidget {
             shape: BoxShape.circle,
           ),
           child: Icon(
-            Icons.check_circle_rounded,
+            CupertinoIcons.checkmark_circle_fill,
             color: context.colors.success,
             size: 36,
           ),

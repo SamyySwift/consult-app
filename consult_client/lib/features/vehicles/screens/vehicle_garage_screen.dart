@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 
@@ -41,7 +42,7 @@ class VehicleGarageScreen extends StatelessWidget {
                         child: Padding(
                           padding: EdgeInsets.all(24),
                           child: GlassEmptyState(
-                            icon: Icons.directions_car_filled_rounded,
+                            icon: CupertinoIcons.car_fill,
                             title: 'Garage is Empty',
                             subtitle:
                                 'Your registered vehicles and transport\ndocuments will appear here.',
@@ -204,7 +205,7 @@ class _VehicleRecordCard extends StatelessWidget {
                         children: [
                           Expanded(
                             child: _DocButton(
-                              icon: Icons.description_outlined,
+                              icon: CupertinoIcons.doc_text_fill,
                               label: 'Order Waybill',
                               onTap: () {
                                 // Documents open over the whole app so the floating nav bar
@@ -223,7 +224,7 @@ class _VehicleRecordCard extends StatelessWidget {
                           const SizedBox(width: 8),
                           Expanded(
                             child: _DocButton(
-                              icon: Icons.verified_outlined,
+                              icon: CupertinoIcons.checkmark_seal_fill,
                               label: 'Handover POD',
                               color: context.colors.accent,
                               onTap: () {

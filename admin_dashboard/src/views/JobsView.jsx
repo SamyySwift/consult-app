@@ -1,7 +1,20 @@
 import React, { useState, useMemo } from 'react';
 import { useAppContext } from '../context/AppContext';
 import { formatNaira, shortRef } from '../lib/format';
-import { EmptyRow, Route, SearchField, SegmentedControl, StatusBadge, TableCard, Td, Th, Toolbar, Tr } from '../components/ui';
+import {
+  EmptyRow,
+  Pagination,
+  Route,
+  SearchField,
+  SegmentedControl,
+  StatusBadge,
+  TableCard,
+  Td,
+  Th,
+  Toolbar,
+  Tr,
+  usePagination,
+} from '../components/ui';
 
 const FILTERS = [
   { id: 'all',       label: 'All' },
@@ -48,6 +61,11 @@ export function JobsView() {
       });
   }, [jobs, search, statusFilter, sort]);
 
+  const pager = usePagination(filtered, {
+    pageSize: 20,
+    resetKey: `${search}|${statusFilter}|${sort.key}|${sort.dir}`,
+  });
+
   const counts = useMemo(() => {
     const c = {};
     FILTERS.forEach(f => {
@@ -62,13 +80,13 @@ export function JobsView() {
   });
 
   return (
-    <div className="flex flex-col flex-1 min-h-0 px-8 pb-8 gap-5 overflow-hidden">
+    <div className="flex flex-col px-4 md:px-8 pb-6 md:pb-8 gap-5 md:flex-1 md:min-h-0 md:overflow-hidden">
       <Toolbar summary={`${filtered.length} of ${jobs.length} bookings`}>
         <SearchField
           value={search}
           onChange={setSearch}
           placeholder="Search jobs, customers, drivers…"
-          className="w-80"
+          className="md:w-80"
         />
       </Toolbar>
 
@@ -79,7 +97,7 @@ export function JobsView() {
         options={FILTERS.map(f => ({ value: f.id, label: f.label, count: counts[f.id] }))}
       />
 
-      <TableCard minWidth={960}>
+      <TableCard ref={pager.listRef} minWidth={960}>
         <thead>
           <tr>
             <Th {...sortable('id')}>Job</Th>
@@ -96,37 +114,39 @@ export function JobsView() {
           {filtered.length === 0 ? (
             <EmptyRow colSpan={8}>No jobs match your search or filters.</EmptyRow>
           ) : (
-            filtered.map(job => (
+            pager.pageItems.map(job => (
               <Tr key={job.id} onClick={() => setSelectedJobId(job.id)}>
-                <Td className="text-[12px] font-semibold text-white/70 tabular-nums whitespace-nowrap">
+                <Td label="Job" className="text-[12px] font-semibold text-white/70 tabular-nums whitespace-nowrap">
                   #{shortRef(job.id)}
                 </Td>
-                <Td>
-                  <div className="font-semibold text-white leading-snug">
+                <Td className="max-md:order-first max-md:pb-2">
+                  <div className="font-semibold text-white leading-snug max-md:text-[15px]">
                     {job.vehicle.year} {job.vehicle.make} {job.vehicle.model}
                   </div>
                   <div className="text-[12px] text-white/45">{job.vehicle.color}</div>
                 </Td>
-                <Td>
+                <Td label="Customer">
                   <div className="font-medium text-white">{job.customerName}</div>
                   <div className="text-[12px] text-white/45 tabular-nums">{job.customerPhone}</div>
                 </Td>
-                <Td className={job.driverId ? 'text-white/85' : 'text-white/40'}>{job.driverName}</Td>
-                <Td className="max-w-[240px]">
+                <Td label="Driver" className={job.driverId ? 'text-white/85' : 'text-white/40'}>{job.driverName}</Td>
+                <Td className="md:max-w-[240px] max-md:py-2.5">
                   <Route pickup={job.pickup?.address} dropoff={job.dropoff?.address} compact />
                 </Td>
-                <Td className="font-bold text-white tabular-nums whitespace-nowrap">
+                <Td label="Amount" className="font-bold text-white tabular-nums whitespace-nowrap">
                   {formatNaira(job.totalAmount)}
                 </Td>
-                <Td>
+                <Td label="Status">
                   <StatusBadge status={job.status} compact />
                 </Td>
-                <Td className="text-[12px] text-white/55 whitespace-nowrap">{job.createdAt}</Td>
+                <Td label="Created" className="text-[12px] text-white/55 whitespace-nowrap">{job.createdAt}</Td>
               </Tr>
             ))
           )}
         </tbody>
       </TableCard>
+
+      <Pagination {...pager} onChange={pager.setPage} noun="jobs" />
     </div>
   );
 }

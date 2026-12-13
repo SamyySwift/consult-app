@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart' show TapGestureRecognizer;
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../providers/booking_provider.dart';
 import '../models/booking_model.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/custom_button.dart';
+import '../../profile/widgets/support_and_legal_sheets.dart';
 
 class Step6ReviewPay extends StatefulWidget {
-  final VoidCallback onNext;
+  /// Called with the chosen Paystack channel: card, bank_transfer or ussd.
+  final ValueChanged<String> onNext;
   const Step6ReviewPay({super.key, required this.onNext});
 
   @override
@@ -15,11 +20,24 @@ class Step6ReviewPay extends StatefulWidget {
 }
 
 class _Step6ReviewPayState extends State<Step6ReviewPay> {
+  // Telling someone they are agreeing to two documents is only fair if they
+  // can read them without leaving the checkout. Both open the same sheets the
+  // Profile tab uses. Recognizers are long-lived, so they are disposed below.
+  late final TapGestureRecognizer _termsTap = TapGestureRecognizer()
+    ..onTap = () => showTermsOfService(context);
+  late final TapGestureRecognizer _privacyTap = TapGestureRecognizer()
+    ..onTap = () => showPrivacyPolicy(context);
+
+  @override
+  void dispose() {
+    _termsTap.dispose();
+    _privacyTap.dispose();
+    super.dispose();
+  }
+
   int _selectedPayment = 0; // 0=card, 1=bank, 2=ussd
 
-  String _fmt(double amount) {
-    return '₦${amount.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{3})(?=\d)'), (m) => '${m[1]},')}';
-  }
+  String _fmt(double amount) => formatNaira(amount);
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +51,7 @@ class _Step6ReviewPayState extends State<Step6ReviewPay> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _SectionHeader(
-                icon: Icons.receipt_long_rounded,
+                icon: CupertinoIcons.doc_text_fill,
                 title: 'Review & Pay',
                 subtitle: 'Confirm your booking details before payment',
               ),
@@ -108,7 +126,7 @@ class _Step6ReviewPayState extends State<Step6ReviewPay> {
                             ],
                           ),
                         ),
-                        if (isSelected) Icon(Icons.check_circle_rounded, color: context.colors.accent, size: 20),
+                        if (isSelected) Icon(CupertinoIcons.checkmark_circle_fill, color: context.colors.accent, size: 20),
                       ],
                     ),
                   ),
@@ -121,7 +139,7 @@ class _Step6ReviewPayState extends State<Step6ReviewPay> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.lock_rounded, size: 14, color: context.colors.textLight),
+                  Icon(CupertinoIcons.lock_fill, size: 14, color: context.colors.textLight),
                   SizedBox(width: 6),
                   Text(
                     'Secured by Paystack',
@@ -137,14 +155,44 @@ class _Step6ReviewPayState extends State<Step6ReviewPay> {
                 children: [
                   CustomButton(
                     label: 'Pay ${_fmt(draft.totalPrice)}',
-                    onPressed: widget.onNext,
-                    icon: Icon(Icons.payment_rounded, color: Colors.white, size: 20),
+                    onPressed: () => widget.onNext(_paymentChannels[_selectedPayment]),
+                    icon: Icon(CupertinoIcons.creditcard_fill, color: Colors.white, size: 20),
                   ),
                   SizedBox(height: 12),
-                  Text(
-                    'By paying, you agree to our Terms of Service and Privacy Policy',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 11, color: context.colors.textLight),
+                  Builder(
+                    builder: (context) {
+                      final base = TextStyle(
+                        fontSize: 11,
+                        color: context.colors.textLight,
+                      );
+                      final link = base.copyWith(
+                        color: context.colors.accent,
+                        fontWeight: FontWeight.w600,
+                        decoration: TextDecoration.underline,
+                        decorationColor: context.colors.accent
+                            .withValues(alpha: 0.5),
+                      );
+                      return Text.rich(
+                        TextSpan(
+                          style: base,
+                          children: [
+                            const TextSpan(text: 'By paying, you agree to our '),
+                            TextSpan(
+                              text: 'Terms of Service',
+                              style: link,
+                              recognizer: _termsTap,
+                            ),
+                            const TextSpan(text: ' and '),
+                            TextSpan(
+                              text: 'Privacy Policy',
+                              style: link,
+                              recognizer: _privacyTap,
+                            ),
+                          ],
+                        ),
+                        textAlign: TextAlign.center,
+                      );
+                    },
                   ),
                 ],
               ),
@@ -166,10 +214,12 @@ class _Step6ReviewPayState extends State<Step6ReviewPay> {
   }
 }
 
+const _paymentChannels = ['card', 'bank_transfer', 'ussd'];
+
 const _paymentMethods = [
-  _PaymentMethod(Icons.credit_card_rounded, 'Card Payment', 'Visa, Mastercard, Verve'),
-  _PaymentMethod(Icons.account_balance_rounded, 'Bank Transfer', 'Direct bank account transfer'),
-  _PaymentMethod(Icons.dialpad_rounded, 'USSD', 'Pay via USSD shortcode'),
+  _PaymentMethod(CupertinoIcons.creditcard_fill, 'Card Payment', 'Visa, Mastercard, Verve'),
+  _PaymentMethod(CupertinoIcons.building_2_fill, 'Bank Transfer', 'Direct bank account transfer'),
+  _PaymentMethod(CupertinoIcons.dial_fill, 'USSD', 'Pay via USSD shortcode'),
 ];
 
 class _PaymentMethod {
@@ -198,16 +248,16 @@ class _SummaryCard extends StatelessWidget {
       ),
       child: Column(
         children: [
-          _SummaryRow(icon: Icons.directions_car_rounded, label: 'Vehicle', value: vehicle),
-          _SummaryRow(icon: Icons.palette_rounded, label: 'Color', value: vehicleColor),
-          _SummaryRow(icon: Icons.payments_rounded, label: 'Vehicle Worth', value: vehicleWorth),
-          _SummaryRow(icon: Icons.radio_button_on, label: 'Pickup', value: pickup, valueMaxLines: 2),
-          _SummaryRow(icon: Icons.location_on_rounded, label: 'Delivery', value: dropoff, valueMaxLines: 2),
+          _SummaryRow(icon: CupertinoIcons.car_fill, label: 'Vehicle', value: vehicle),
+          _SummaryRow(icon: CupertinoIcons.paintbrush_fill, label: 'Color', value: vehicleColor),
+          _SummaryRow(icon: CupertinoIcons.money_dollar_circle_fill, label: 'Vehicle Worth', value: vehicleWorth),
+          _SummaryRow(icon: CupertinoIcons.largecircle_fill_circle, label: 'Pickup', value: pickup, valueMaxLines: 2),
+          _SummaryRow(icon: CupertinoIcons.placemark_fill, label: 'Delivery', value: dropoff, valueMaxLines: 2),
           if (pickupDate.isNotEmpty)
-            _SummaryRow(icon: Icons.schedule_rounded, label: 'Date', value: pickupDate),
-          _SummaryRow(icon: Icons.local_shipping_rounded, label: 'Service', value: service),
-          _SummaryRow(icon: Icons.garage_rounded, label: 'Transport', value: transport),
-          _SummaryRow(icon: Icons.shield_rounded, label: 'Insurance', value: insurance, isLast: true),
+            _SummaryRow(icon: CupertinoIcons.clock_fill, label: 'Date', value: pickupDate),
+          _SummaryRow(icon: CupertinoIcons.cube_box_fill, label: 'Service', value: service),
+          _SummaryRow(icon: CupertinoIcons.archivebox_fill, label: 'Transport', value: transport),
+          _SummaryRow(icon: CupertinoIcons.shield_fill, label: 'Insurance', value: insurance, isLast: true),
         ],
       ),
     );
@@ -292,10 +342,16 @@ class _PriceCard extends StatelessWidget {
           Row(
             children: [
               Text('Total', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white)),
-              Spacer(),
-              Text(
-                fmtFn(total),
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: context.colors.accent),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    fmtFn(total),
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: context.colors.accent),
+                  ),
+                ),
               ),
             ],
           ),

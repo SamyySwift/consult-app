@@ -9,6 +9,7 @@ import 'features/auth/screens/register_screen.dart';
 import 'features/auth/screens/otp_screen.dart';
 import 'features/auth/screens/forgot_password_screen.dart';
 import 'features/shell/main_shell.dart';
+import 'core/widgets/account_gate.dart';
 import 'features/home/home_screen.dart';
 import 'features/booking/screens/booking_wizard.dart';
 import 'features/tracking/screens/tracking_screen.dart';
@@ -82,10 +83,15 @@ final _router = GoRouter(
           routes: [
             GoRoute(
               path: AppConstants.routeBookings,
-              builder: (context, state) => MyBookingsScreen(
-                initialTab: state.uri.queryParameters['tab'] == 'active'
-                    ? 1
-                    : 0,
+              builder: (context, state) => AccountGate(
+                title: 'My Bookings',
+                subtitle:
+                    'Your bookings are tied to your account. Sign in to see them here.',
+                child: MyBookingsScreen(
+                  initialTab: state.uri.queryParameters['tab'] == 'active'
+                      ? 1
+                      : 0,
+                ),
               ),
             ),
           ],
@@ -94,8 +100,13 @@ final _router = GoRouter(
           routes: [
             GoRoute(
               path: AppConstants.routeTrack,
-              builder: (context, state) => TrackingScreen(
-                bookingId: state.uri.queryParameters['booking'],
+              builder: (context, state) => AccountGate(
+                title: 'Track Vehicle',
+                subtitle:
+                    'Tracking follows a vehicle on one of your bookings. Sign in to follow yours.',
+                child: TrackingScreen(
+                  bookingId: state.uri.queryParameters['booking'],
+                ),
               ),
             ),
           ],
@@ -104,7 +115,12 @@ final _router = GoRouter(
           routes: [
             GoRoute(
               path: AppConstants.routePayments,
-              builder: (context, state) => const PaymentHistoryScreen(),
+              builder: (context, state) => const AccountGate(
+                title: 'Payments',
+                subtitle:
+                    'Your payment history belongs to your account. Sign in to view it.',
+                child: PaymentHistoryScreen(),
+              ),
             ),
           ],
         ),
@@ -116,7 +132,12 @@ final _router = GoRouter(
             ),
             GoRoute(
               path: AppConstants.routeGarage,
-              builder: (context, state) => const VehicleGarageScreen(),
+              builder: (context, state) => const AccountGate(
+                title: 'Vehicle Garage',
+                subtitle:
+                    'Your vehicles and transport documents are tied to your account.',
+                child: VehicleGarageScreen(),
+              ),
             ),
           ],
         ),
